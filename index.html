@@ -3,1528 +3,552 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Student Prompt Helper</title>
-  <style>
-    :root {
-      --bg-page: #f4f6ff;
-      --bg-gradient-1: rgba(124, 92, 255, 0.12);
-      --bg-gradient-2: rgba(79, 140, 255, 0.14);
-      --bg-surface: #ffffff;
-      --bg-surface-soft: #f8f9ff;
-      --bg-input: #ffffff;
-      --bg-output: #f6f7fe;
-      --border-subtle: #e2e6f5;
-      --border-strong: #c8d0ee;
-      --text-primary: #1b1f3b;
-      --text-secondary: #545b7c;
-      --text-muted: #767e9e;
-      --accent-primary: #635bff;
-      --accent-primary-hover: #5148eb;
-      --accent-secondary: #4a8dff;
-      --accent-soft: #eef0ff;
-      --accent-soft-text: #4b43d6;
-      --success-bg: #e7f8ef;
-      --success-text: #157f4b;
-      --error-bg: #fff1f2;
-      --error-border: #fda4af;
-      --error-text: #be123c;
-      --shadow-sm: 0 2px 8px rgba(34, 42, 92, 0.05);
-      --shadow-md: 0 12px 32px rgba(45, 54, 115, 0.08);
-      --shadow-btn: 0 8px 20px rgba(99, 91, 255, 0.28);
-      --radius-lg: 20px;
-      --radius-md: 12px;
-      --radius-sm: 8px;
-      --transition: 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-
-    [data-theme="dark"] {
-      --bg-page: #0f1221;
-      --bg-gradient-1: rgba(124, 92, 255, 0.18);
-      --bg-gradient-2: rgba(66, 133, 244, 0.16);
-      --bg-surface: #171b30;
-      --bg-surface-soft: #1d223b;
-      --bg-input: #121628;
-      --bg-output: #111526;
-      --border-subtle: #2a3154;
-      --border-strong: #3b4474;
-      --text-primary: #eef0ff;
-      --text-secondary: #b4bce0;
-      --text-muted: #848db8;
-      --accent-primary: #7c75ff;
-      --accent-primary-hover: #8d87ff;
-      --accent-secondary: #60a5fa;
-      --accent-soft: rgba(124, 117, 255, 0.16);
-      --accent-soft-text: #b7b2ff;
-      --success-bg: rgba(21, 127, 75, 0.22);
-      --success-text: #6ee7b7;
-      --error-bg: rgba(190, 18, 60, 0.16);
-      --error-border: #fb7185;
-      --error-text: #fda4af;
-      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
-      --shadow-md: 0 16px 36px rgba(0, 0, 0, 0.35);
-      --shadow-btn: 0 8px 22px rgba(124, 117, 255, 0.32);
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
-      color: var(--text-primary);
-      background-color: var(--bg-page);
-      background-image:
-        radial-gradient(circle at 12% 8%, var(--bg-gradient-1), transparent 42%),
-        radial-gradient(circle at 88% 12%, var(--bg-gradient-2), transparent 40%);
-      line-height: 1.55;
-      transition: background-color var(--transition), color var(--transition);
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 860px;
-      margin: 0 auto;
-      padding: 28px 18px 56px;
-    }
-
-    /* Header */
-    .app-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 28px;
-    }
-
-    .brand {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .brand-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      width: fit-content;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent-soft-text);
-      font-size: 0.78rem;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(1.75rem, 4vw, 2.35rem);
-      font-weight: 800;
-      letter-spacing: -0.025em;
-      line-height: 1.15;
-      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-
-    .subtitle {
-      margin: 0;
-      font-size: clamp(0.96rem, 2.2vw, 1.08rem);
-      color: var(--text-secondary);
-    }
-
-    .theme-toggle {
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      font-family: inherit;
-      font-size: 0.88rem;
-      font-weight: 600;
-      cursor: pointer;
-      box-shadow: var(--shadow-sm);
-      transition: transform var(--transition), border-color var(--transition), background-color var(--transition);
-    }
-
-    .theme-toggle:hover {
-      border-color: var(--border-strong);
-      transform: translateY(-1px);
-    }
-
-    .theme-toggle:focus-visible {
-      outline: 3px solid rgba(99, 91, 255, 0.35);
-      outline-offset: 2px;
-    }
-
-    .theme-icon {
-      font-size: 1rem;
-      line-height: 1;
-    }
-
-    /* Card Panels */
-    .card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-md);
-      padding: 24px;
-      margin-bottom: 20px;
-      transition: background-color var(--transition), border-color var(--transition);
-    }
-
-    .section-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .section-title {
-      margin: 0;
-      font-size: 1.02rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .step-pill {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: var(--accent-soft);
-      color: var(--accent-soft-text);
-      font-size: 0.8rem;
-      font-weight: 700;
-    }
-
-    /* Task Selector Grid */
-    .task-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-    }
-
-    .task-btn {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 6px;
-      padding: 14px;
-      border-radius: var(--radius-md);
-      border: 1.5px solid var(--border-subtle);
-      background: var(--bg-surface-soft);
-      color: var(--text-primary);
-      text-align: left;
-      font-family: inherit;
-      cursor: pointer;
-      transition: all var(--transition);
-    }
-
-    .task-btn:hover {
-      border-color: var(--accent-primary);
-      transform: translateY(-1px);
-    }
-
-    .task-btn:focus-visible {
-      outline: 3px solid rgba(99, 91, 255, 0.35);
-      outline-offset: 2px;
-    }
-
-    .task-btn[aria-pressed="true"] {
-      border-color: var(--accent-primary);
-      background: var(--accent-soft);
-      box-shadow: 0 0 0 1px var(--accent-primary);
-    }
-
-    .task-icon {
-      font-size: 1.25rem;
-      line-height: 1;
-    }
-
-    .task-label {
-      font-size: 0.92rem;
-      font-weight: 650;
-      line-height: 1.3;
-    }
-
-    .task-hint {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      line-height: 1.3;
-    }
-
-    .task-btn[aria-pressed="true"] .task-hint {
-      color: var(--accent-soft-text);
-    }
-
-    /* Form Controls */
-    .form-actions-top {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .ghost-btn {
-      padding: 6px 11px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-subtle);
-      background: transparent;
-      color: var(--text-secondary);
-      font-family: inherit;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all var(--transition);
-    }
-
-    .ghost-btn:hover {
-      border-color: var(--accent-primary);
-      color: var(--accent-primary);
-      background: var(--accent-soft);
-    }
-
-    .fields-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .field.full-width {
-      grid-column: 1 / -1;
-    }
-
-    .field label {
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .required-mark {
-      color: var(--accent-primary);
-      font-weight: 700;
-    }
-
-    .optional-tag {
-      font-size: 0.75rem;
-      font-weight: 500;
-      color: var(--text-muted);
-    }
-
-    .field input,
-    .field select,
-    .field textarea {
-      width: 100%;
-      padding: 11px 13px;
-      border-radius: var(--radius-md);
-      border: 1.5px solid var(--border-subtle);
-      background: var(--bg-input);
-      color: var(--text-primary);
-      font-family: inherit;
-      font-size: 0.94rem;
-      line-height: 1.5;
-      transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
-    }
-
-    .field textarea {
-      min-height: 104px;
-      resize: vertical;
-    }
-
-    .field textarea.is-code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-      font-size: 0.88rem;
-      min-height: 140px;
-    }
-
-    .field input::placeholder,
-    .field textarea::placeholder {
-      color: var(--text-muted);
-      opacity: 0.85;
-    }
-
-    .field input:focus,
-    .field select:focus,
-    .field textarea:focus {
-      outline: none;
-      border-color: var(--accent-primary);
-      box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.16);
-    }
-
-    .field.has-error input,
-    .field.has-error select,
-    .field.has-error textarea {
-      border-color: var(--error-border);
-      background: var(--error-bg);
-    }
-
-    .field-error {
-      font-size: 0.8rem;
-      color: var(--error-text);
-      font-weight: 500;
-      display: none;
-    }
-
-    .field.has-error .field-error {
-      display: block;
-    }
-
-    /* Generate Button */
-    .generate-wrap {
-      margin-top: 22px;
-    }
-
-    .generate-btn {
-      width: 100%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      padding: 15px 24px;
-      border: none;
-      border-radius: var(--radius-md);
-      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-      color: #ffffff;
-      font-family: inherit;
-      font-size: 1.04rem;
-      font-weight: 700;
-      letter-spacing: 0.01em;
-      cursor: pointer;
-      box-shadow: var(--shadow-btn);
-      transition: transform var(--transition), filter var(--transition), box-shadow var(--transition);
-    }
-
-    .generate-btn:hover {
-      filter: brightness(1.05);
-      transform: translateY(-1px);
-    }
-
-    .generate-btn:active {
-      transform: translateY(0);
-    }
-
-    .generate-btn:focus-visible {
-      outline: 3px solid rgba(99, 91, 255, 0.45);
-      outline-offset: 2px;
-    }
-
-    /* Output Card */
-    .output-card {
-      display: none;
-      animation: fadeSlideIn 0.26s ease-out;
-    }
-
-    .output-card.visible {
-      display: block;
-    }
-
-    @keyframes fadeSlideIn {
-      from {
-        opacity: 0;
-        transform: translateY(8px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .output-meta {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .meta-badge {
-      font-size: 0.78rem;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--bg-surface-soft);
-      border: 1px solid var(--border-subtle);
-      color: var(--text-secondary);
-    }
-
-    .copy-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      font-family: inherit;
-      font-size: 0.86rem;
-      font-weight: 650;
-      cursor: pointer;
-      transition: all var(--transition);
-    }
-
-    .copy-btn:hover {
-      border-color: var(--accent-primary);
-      color: var(--accent-primary);
-      background: var(--accent-soft);
-    }
-
-    .copy-btn.copied {
-      border-color: transparent;
-      background: var(--success-bg);
-      color: var(--success-text);
-    }
-
-    .prompt-box {
-      margin: 0;
-      padding: 18px;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-output);
-      color: var(--text-primary);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-      font-size: 0.88rem;
-      line-height: 1.62;
-      white-space: pre-wrap;
-      word-break: break-word;
-      max-height: 460px;
-      overflow-y: auto;
-    }
-
-    .output-tip {
-      margin: 12px 0 0;
-      font-size: 0.84rem;
-      color: var(--text-muted);
-    }
-
-    .app-footer {
-      text-align: center;
-      margin-top: 12px;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-    }
-
-    /* Responsive adjustments */
-    @media (max-width: 720px) {
-      .container {
-        padding: 20px 14px 40px;
-      }
-
-      .card {
-        padding: 18px;
-        border-radius: 16px;
-      }
-
-      .task-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .fields-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .app-header {
-        flex-direction: column;
-        align-items: stretch;
-      }
-
-      .theme-toggle {
-        align-self: flex-end;
-      }
-    }
-
-    @media (max-width: 440px) {
-      .task-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .theme-toggle {
-        align-self: flex-start;
-      }
-    }
-  </style>
+  <title>Student AI Task Manager</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="container">
-    <header class="app-header">
-      <div class="brand">
-        <span class="brand-badge">AI Study Toolkit</span>
-        <h1>Student Prompt Helper</h1>
-        <p class="subtitle">Get better AI prompts for your university work</p>
+  <div class="app-shell">
+    <!-- Top SaaS Navigation -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-wrap">
+          <div class="brand-logo" aria-hidden="true">✦</div>
+          <div>
+            <div class="brand-title-row">
+              <h1>Student AI Task Manager</h1>
+              <span class="version-pill">Workspace</span>
+            </div>
+            <p class="subtitle">Plan assignments, choose the best AI teammate, and hand over polished prompts</p>
+          </div>
+        </div>
+
+        <nav class="main-nav" aria-label="Primary navigation">
+          <button type="button" class="nav-tab active" data-view="workspace" aria-current="page">
+            <span aria-hidden="true">🛠️</span>
+            <span>Create My Assignment</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="teammates">
+            <span aria-hidden="true">🤝</span>
+            <span>AI Teammates</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="history">
+            <span aria-hidden="true">🗂️</span>
+            <span>History</span>
+            <span class="nav-badge" id="historyCountBadge">0</span>
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button
+            type="button"
+            id="guideToggle"
+            class="icon-pill-btn"
+            aria-expanded="false"
+            aria-controls="beginnerGuide"
+          >
+            <span aria-hidden="true">💡</span>
+            <span>Guide</span>
+          </button>
+          <button
+            type="button"
+            id="themeToggle"
+            class="icon-pill-btn"
+            aria-label="Toggle dark mode"
+            aria-pressed="false"
+          >
+            <span class="theme-icon" id="themeIcon" aria-hidden="true">🌙</span>
+            <span id="themeText">Dark</span>
+          </button>
+        </div>
       </div>
-      <button
-        type="button"
-        id="themeToggle"
-        class="theme-toggle"
-        aria-label="Toggle dark mode"
-        aria-pressed="false"
-      >
-        <span class="theme-icon" id="themeIcon" aria-hidden="true">🌙</span>
-        <span id="themeText">Dark mode</span>
-      </button>
     </header>
 
-    <main>
-      <!-- Step 1: Task Selector -->
-      <section class="card" aria-labelledby="taskSectionTitle">
-        <div class="section-header">
-          <h2 class="section-title" id="taskSectionTitle">
-            <span class="step-pill">1</span>
-            Choose your task
-          </h2>
+    <div class="container">
+      <!-- Beginner Guide Banner (Collapsible) -->
+      <aside id="beginnerGuide" class="guide-banner" hidden>
+        <div class="guide-header">
+          <div>
+            <h2>How Student AI Task Manager Works</h2>
+            <p>This app prepares and coordinates your work — it does <strong>not</strong> use an internal AI API. You stay in control and use your own external AI accounts.</p>
+          </div>
+          <button type="button" id="closeGuideBtn" class="ghost-btn" aria-label="Close beginner guide">Dismiss</button>
         </div>
-        <div class="task-grid" id="taskGrid" role="group" aria-label="Task types"></div>
-      </section>
+        <div class="guide-steps">
+          <div class="guide-step">
+            <span class="guide-num">1</span>
+            <div>
+              <strong>Add Your Assignment</strong>
+              <p>Pick one of the 6 study categories (or Full Assignment) and paste your lecturer's instructions.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="guide-num">2</span>
+            <div>
+              <strong>Analyze &amp; Refine Prompt</strong>
+              <p>Review our local breakdown of objectives and missing info, then edit or improve your prompt.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="guide-num">3</span>
+            <div>
+              <strong>Choose Your AI Teammate</strong>
+              <p>See which platform (ChatGPT, Claude, Gemini, Grok, or Other AI) fits your task best.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="guide-num">4</span>
+            <div>
+              <strong>Hand Over &amp; Return</strong>
+              <p>Click an Open AI button to copy your prompt, launch the platform in a new tab, paste it, and return anytime.</p>
+            </div>
+          </div>
+        </div>
+      </aside>
 
-      <!-- Step 2: Dynamic Form -->
-      <section class="card" aria-labelledby="formSectionTitle">
-        <div class="section-header">
-          <h2 class="section-title" id="formSectionTitle">
-            <span class="step-pill">2</span>
-            <span id="activeTaskTitle">Add your details</span>
-          </h2>
-          <div class="form-actions-top">
-            <button type="button" id="fillExampleBtn" class="ghost-btn">Fill example</button>
-            <button type="button" id="clearFieldsBtn" class="ghost-btn">Clear</button>
+      <!-- VIEW 1: WORKSPACE (Create My Assignment) -->
+      <section id="view-workspace" class="app-view active" aria-label="Create My Assignment Workspace">
+        <!-- Progress Stepper -->
+        <div class="progress-bar-card" aria-label="Assignment workflow progress">
+          <div class="progress-steps" id="progressSteps">
+            <div class="progress-step is-active" data-step="1">
+              <span class="progress-dot">1</span>
+              <span class="progress-label">Assignment Brief</span>
+            </div>
+            <div class="progress-line"></div>
+            <div class="progress-step" data-step="2">
+              <span class="progress-dot">2</span>
+              <span class="progress-label">Analysis &amp; Prompt</span>
+            </div>
+            <div class="progress-line"></div>
+            <div class="progress-step" data-step="3">
+              <span class="progress-dot">3</span>
+              <span class="progress-label">AI Teammate</span>
+            </div>
+            <div class="progress-line"></div>
+            <div class="progress-step" data-step="4">
+              <span class="progress-dot">4</span>
+              <span class="progress-label">Handover</span>
+            </div>
           </div>
         </div>
 
-        <form id="promptForm" novalidate>
-          <div class="fields-grid" id="dynamicFields"></div>
-          <div class="generate-wrap">
-            <button type="submit" id="generateBtn" class="generate-btn">
-              <span aria-hidden="true">✨</span>
-              <span>Generate Prompt</span>
+        <!-- Step 1: Task Selector & Assignment Builder -->
+        <section class="card" aria-labelledby="builderTitle">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title" id="builderTitle">
+                <span class="step-pill">1</span>
+                Create My Assignment
+              </h2>
+              <p class="section-subtitle">Choose an academic task category and enter your assignment details.</p>
+            </div>
+            <div class="form-actions-top">
+              <button type="button" id="fillExampleBtn" class="ghost-btn">Fill example</button>
+              <button type="button" id="clearFieldsBtn" class="ghost-btn">Clear</button>
+            </div>
+          </div>
+
+          <!-- 6 Existing Categories + General Assignment -->
+          <div class="task-grid" id="taskGrid" role="group" aria-label="Assignment categories"></div>
+
+          <form id="assignmentForm" novalidate>
+            <!-- Core Assignment Fields -->
+            <div class="form-subsection">
+              <h3 class="subsection-heading" id="activeTaskHeading">Assignment Details</h3>
+              <div class="fields-grid">
+                <div class="field" data-field-name="topic">
+                  <label for="field-topic">
+                    Assignment topic / title
+                    <span class="required-mark" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="field-topic"
+                    name="topic"
+                    required
+                    placeholder="e.g., Impact of urban green spaces on heat islands"
+                  />
+                  <span class="field-error">Please enter your assignment topic or title.</span>
+                </div>
+
+                <div class="field" data-field-name="course">
+                  <label for="field-course">
+                    Course or subject
+                    <span class="optional-tag">(recommended)</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="field-course"
+                    name="course"
+                    placeholder="e.g., ENVS 210: Urban Sustainability"
+                  />
+                </div>
+
+                <div class="field full-width" data-field-name="instructions">
+                  <label for="field-instructions">
+                    Paste assignment instructions
+                    <span class="optional-tag">(paste directly from syllabus or LMS)</span>
+                  </label>
+                  <textarea
+                    id="field-instructions"
+                    name="instructions"
+                    rows="4"
+                    placeholder="Paste your lecturer's prompt, grading rubric, or task instructions here. Our local analyzer will extract key deliverables and check for missing details..."
+                  ></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dynamic Task-Specific Fields -->
+            <div class="form-subsection" id="taskSpecificSection">
+              <h3 class="subsection-heading" id="taskSpecificHeading">Category-Specific Inputs</h3>
+              <div class="fields-grid" id="dynamicFields"></div>
+            </div>
+
+            <!-- Academic Level, Output Style & Constraints -->
+            <div class="form-subsection">
+              <h3 class="subsection-heading">Academic Level, Style &amp; Requirements</h3>
+              <div class="fields-grid">
+                <div class="field" data-field-name="academicLevel">
+                  <label for="field-academicLevel">Academic level</label>
+                  <select id="field-academicLevel" name="academicLevel">
+                    <option value="Beginner">Beginner (clear foundational explanations)</option>
+                    <option value="Intermediate" selected>Intermediate (standard university level)</option>
+                    <option value="Advanced">Advanced (rigorous upper-year / research depth)</option>
+                  </select>
+                </div>
+
+                <div class="field" data-field-name="outputStyle">
+                  <label for="field-outputStyle">Output style</label>
+                  <select id="field-outputStyle" name="outputStyle">
+                    <option value="Simple">Simple (plain, easy-to-follow language)</option>
+                    <option value="Detailed" selected>Detailed (thorough step-by-step coverage)</option>
+                    <option value="Academic">Academic (formal scholarly structure &amp; tone)</option>
+                    <option value="Professional">Professional (concise, polished &amp; practical)</option>
+                  </select>
+                </div>
+
+                <div class="field" data-field-name="wordCount">
+                  <label for="field-wordCount">
+                    Required word count
+                    <span class="optional-tag">(optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="field-wordCount"
+                    name="wordCount"
+                    placeholder="e.g., 1,500 words or 5–6 pages"
+                  />
+                </div>
+
+                <div class="field" data-field-name="requiredFormat">
+                  <label for="field-requiredFormat">
+                    Required format
+                    <span class="optional-tag">(optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="field-requiredFormat"
+                    name="requiredFormat"
+                    placeholder="e.g., APA 7 essay, Markdown outline, lab report"
+                  />
+                </div>
+
+                <div class="field" data-field-name="deadline">
+                  <label for="field-deadline">
+                    Deadline
+                    <span class="optional-tag">(optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="field-deadline"
+                    name="deadline"
+                    placeholder="e.g., Friday 5:00 PM / 4 days"
+                  />
+                </div>
+
+                <div class="field" data-field-name="lecturerInstructions">
+                  <label for="field-lecturerInstructions">
+                    Special lecturer instructions
+                    <span class="optional-tag">(optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="field-lecturerInstructions"
+                    name="lecturerInstructions"
+                    placeholder="e.g., Cite at least 4 peer-reviewed articles; avoid first person"
+                  />
+                </div>
+
+                <div class="field full-width" data-field-name="additionalRequirements">
+                  <label for="field-additionalRequirements">
+                    Additional requirements
+                    <span class="optional-tag">(optional)</span>
+                  </label>
+                  <textarea
+                    id="field-additionalRequirements"
+                    name="additionalRequirements"
+                    rows="2"
+                    placeholder="Any extra constraints, examples to include, or things the AI should avoid..."
+                  ></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="generate-wrap">
+              <button type="submit" id="generateBtn" class="generate-btn">
+                <span aria-hidden="true">✨</span>
+                <span>Analyze Assignment &amp; Generate Prompt</span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Step 2: Local Assignment Analysis + Editable Prompt -->
+        <section
+          class="card results-card"
+          id="resultsSection"
+          aria-labelledby="analysisTitle"
+          aria-live="polite"
+          hidden
+        >
+          <div class="section-header">
+            <div>
+              <h2 class="section-title" id="analysisTitle">
+                <span class="step-pill">2</span>
+                Local Assignment Analysis &amp; Prompt Builder
+              </h2>
+              <p class="section-subtitle">
+                Analyzed locally using structured rules (no internal AI model used). Review the breakdown and customize your prompt below.
+              </p>
+            </div>
+            <button type="button" id="saveHistoryBtn" class="ghost-btn">
+              <span aria-hidden="true">💾</span> Save to History
             </button>
           </div>
-        </form>
-      </section>
 
-      <!-- Step 3: Output Box -->
-      <section
-        class="card output-card"
-        id="outputCard"
-        aria-labelledby="outputSectionTitle"
-        aria-live="polite"
-      >
-        <div class="section-header">
-          <h2 class="section-title" id="outputSectionTitle">
-            <span class="step-pill">3</span>
-            Your tailored prompt
-          </h2>
-          <div class="output-meta">
-            <span class="meta-badge" id="wordCountBadge">0 words</span>
-            <button type="button" id="copyBtn" class="copy-btn">
-              <span id="copyIcon" aria-hidden="true">📋</span>
-              <span id="copyText">Copy</span>
+          <div class="analysis-grid" id="analysisGrid"></div>
+
+          <!-- Editable Prompt + Improvement Tools -->
+          <div class="prompt-editor-block">
+            <div class="prompt-toolbar">
+              <div class="prompt-toolbar-left">
+                <label for="promptOutput" class="prompt-label">Generated AI Prompt (Editable)</label>
+                <span class="meta-badge" id="wordCountBadge">0 words</span>
+                <span class="meta-badge" id="charCountBadge">0 chars</span>
+              </div>
+              <div class="prompt-toolbar-right">
+                <button type="button" id="resetPromptBtn" class="ghost-btn">Reset Prompt</button>
+                <button type="button" id="copyBtn" class="copy-btn">
+                  <span id="copyIcon" aria-hidden="true">📋</span>
+                  <span id="copyText">Copy Prompt</span>
+                </button>
+              </div>
+            </div>
+
+            <textarea
+              id="promptOutput"
+              class="prompt-editor"
+              rows="14"
+              aria-label="Editable generated AI prompt"
+            ></textarea>
+
+            <div class="improve-bar" aria-label="Prompt improvement templates">
+              <span class="improve-label">Improve prompt:</span>
+              <button type="button" class="chip-btn" data-improve="reasoning">+ Step-by-step reasoning</button>
+              <button type="button" class="chip-btn" data-improve="selfcheck">+ Quality &amp; rubric check</button>
+              <button type="button" class="chip-btn" data-improve="clarity">+ Concise structure</button>
+              <button type="button" class="chip-btn" data-improve="sources">+ Evidence &amp; citations</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Step 3: Choose Your AI Teammate -->
+        <section
+          class="card results-card"
+          id="teammateSection"
+          aria-labelledby="teammateSectionTitle"
+          hidden
+        >
+          <div class="section-header">
+            <div>
+              <h2 class="section-title" id="teammateSectionTitle">
+                <span class="step-pill">3</span>
+                Choose Your AI Teammate
+              </h2>
+              <p class="section-subtitle" id="recommendationReason">
+                Rule-based recommendation tailored to your assignment type and details.
+              </p>
+            </div>
+            <div class="form-actions-top">
+              <button type="button" id="acceptRecommendedBtn" class="ghost-btn">Accept recommendation</button>
+              <button type="button" id="openCompareBtn" class="ghost-btn">Compare teammates</button>
+            </div>
+          </div>
+
+          <div class="teammate-grid" id="teammateGrid" role="group" aria-label="AI teammate options"></div>
+
+          <!-- Other AI Custom URL Box -->
+          <div id="otherAiPanel" class="other-ai-panel" hidden>
+            <label for="customAiUrl">Enter or pick another AI platform URL</label>
+            <div class="other-ai-row">
+              <input
+                type="url"
+                id="customAiUrl"
+                placeholder="https://www.perplexity.ai/"
+                value="https://www.perplexity.ai/"
+              />
+              <div class="preset-urls">
+                <button type="button" class="chip-btn" data-preset-url="https://www.perplexity.ai/" data-preset-name="Perplexity">Perplexity</button>
+                <button type="button" class="chip-btn" data-preset-url="https://copilot.microsoft.com/" data-preset-name="Microsoft Copilot">Copilot</button>
+                <button type="button" class="chip-btn" data-preset-url="https://poe.com/" data-preset-name="Poe">Poe</button>
+              </div>
+            </div>
+            <span id="customAiError" class="inline-error" hidden>Please enter a valid URL starting with https:// or http://.</span>
+          </div>
+        </section>
+
+        <!-- Step 4: Smart AI Handover System -->
+        <section
+          class="card handover-card"
+          id="handoverSection"
+          aria-labelledby="handoverTitle"
+          hidden
+        >
+          <div class="section-header">
+            <div>
+              <h2 class="section-title" id="handoverTitle">
+                <span class="step-pill">4</span>
+                Smart AI Handover
+              </h2>
+              <p class="section-subtitle">
+                Copies your edited prompt, saves this assignment to History, and opens your chosen AI platform in a new tab so you can paste (<code>Ctrl+V</code> / <code>Cmd+V</code>) and run it.
+              </p>
+            </div>
+            <span class="selected-ai-pill" id="selectedAiBadge">Selected: ChatGPT</span>
+          </div>
+
+          <div class="handover-actions">
+            <button type="button" id="copyCompleteBtn" class="secondary-action-btn">
+              <span aria-hidden="true">📋</span>
+              <span>Copy Complete Prompt</span>
+            </button>
+            <button type="button" class="ai-launch-btn ai-chatgpt" data-launch-ai="chatgpt">
+              <span>Open ChatGPT</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+            <button type="button" class="ai-launch-btn ai-claude" data-launch-ai="claude">
+              <span>Open Claude</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+            <button type="button" class="ai-launch-btn ai-gemini" data-launch-ai="gemini">
+              <span>Open Gemini</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+            <button type="button" class="ai-launch-btn ai-grok" data-launch-ai="grok">
+              <span>Open Grok</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+            <button type="button" class="ai-launch-btn ai-other" data-launch-ai="other">
+              <span>Open Other AI</span>
+              <span aria-hidden="true">↗</span>
             </button>
           </div>
-        </div>
 
-        <pre class="prompt-box" id="promptOutput"></pre>
-        <p class="output-tip">
-          Paste this prompt directly into ChatGPT, Gemini, or Claude. Review and adapt any AI output to match your syllabus and academic integrity guidelines.
-        </p>
+          <div id="handoverBanner" class="handover-banner" role="status" aria-live="polite" hidden>
+            <div class="handover-banner-content">
+              <strong id="handoverBannerTitle">Prompt ready for handover</strong>
+              <p id="handoverBannerText"></p>
+            </div>
+            <div class="handover-banner-actions">
+              <a id="fallbackLaunchLink" class="ghost-btn" target="_blank" rel="noopener noreferrer" hidden>Open tab manually ↗</a>
+              <button type="button" id="reCopyBtn" class="ghost-btn">Re-copy prompt</button>
+            </div>
+          </div>
+
+          <p class="honest-note">
+            <strong>Transparency note:</strong> Browsers do not allow this app to automatically submit prompts or read answers from external AI websites. Your assignment inputs stay saved here so you can return anytime to refine your prompt or try another AI teammate.
+          </p>
+        </section>
       </section>
-    </main>
+
+      <!-- VIEW 2: AI TEAMMATES COMPARISON -->
+      <section id="view-teammates" class="app-view" aria-label="Compare AI Teammates" hidden>
+        <section class="card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Compare Available AI Teammates</h2>
+              <p class="section-subtitle">
+                Choose the right external platform for your assignment workflow. Recommendations use transparent task-based rules rather than automated model rankings.
+              </p>
+            </div>
+            <button type="button" class="ghost-btn" data-go-view="workspace">Back to Workspace</button>
+          </div>
+
+          <div class="compare-grid" id="compareGrid"></div>
+
+          <div class="compare-table-wrap">
+            <table class="compare-table">
+              <thead>
+                <tr>
+                  <th>Platform</th>
+                  <th>Best For</th>
+                  <th>Recommended Categories</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="compareTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- VIEW 3: ASSIGNMENT HISTORY -->
+      <section id="view-history" class="app-view" aria-label="Assignment History" hidden>
+        <section class="card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Assignment History</h2>
+              <p class="section-subtitle">
+                Saved locally in your browser via <code>localStorage</code>. Reopen any assignment to edit its inputs, switch AI teammates, or copy its prompt.
+              </p>
+            </div>
+            <div class="form-actions-top">
+              <button type="button" id="clearHistoryBtn" class="ghost-btn danger-ghost">Clear History</button>
+              <div id="clearHistoryConfirm" class="confirm-inline" hidden>
+                <span>Delete all saved items?</span>
+                <button type="button" id="confirmClearHistoryBtn" class="ghost-btn danger-solid">Yes, clear all</button>
+                <button type="button" id="cancelClearHistoryBtn" class="ghost-btn">Cancel</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="history-toolbar">
+            <input
+              type="search"
+              id="historySearch"
+              class="history-search"
+              placeholder="Search by topic, course, category, or AI teammate..."
+              aria-label="Search assignment history"
+            />
+          </div>
+
+          <div id="historyList" class="history-list"></div>
+          <div id="historyEmpty" class="history-empty" hidden>
+            <div class="empty-icon" aria-hidden="true">🗂️</div>
+            <h3>No saved assignments yet</h3>
+            <p>Generate a prompt or hand an assignment over to an AI teammate and it will appear here.</p>
+            <button type="button" class="generate-btn compact-btn" data-go-view="workspace">Create My Assignment</button>
+          </div>
+        </section>
+      </section>
+    </div>
 
     <footer class="app-footer">
-      Runs 100% locally in your browser — nothing you type is sent anywhere.
+      Student AI Task Manager — 100% client-side coordination &amp; prompt engineering. No internal AI API; your data stays in your browser.
     </footer>
   </div>
 
-  <script>
-    (function () {
-      "use strict";
-
-      const TASKS = [
-        {
-          id: "essay-outline",
-          icon: "📝",
-          label: "Write an essay outline",
-          hint: "Structure thesis, sections & evidence",
-          example: {
-            topic: "How the printing press accelerated the spread of scientific ideas in 16th-century Europe",
-            course: "HIST 204 — Early Modern Europe",
-            length: "Standard essay (1,200–1,800 words)",
-            thesis: "Beyond increasing literacy, standardized printed diagrams and errata lists transformed science into a cumulative, peer-verified enterprise.",
-            keyPoints: "Elizabeth Eisenstein's print culture thesis, anatomical illustrations (Vesalius), shared astronomical tables, contrast with manuscript copying."
-          },
-          fields: [
-            {
-              name: "topic",
-              label: "Essay topic or prompt",
-              type: "textarea",
-              required: true,
-              fullWidth: true,
-              placeholder: "e.g., Analyze how urban green spaces mitigate heat islands and affect neighborhood equity..."
-            },
-            {
-              name: "course",
-              label: "Course / subject",
-              type: "text",
-              required: false,
-              placeholder: "e.g., ENVS 210: Urban Sustainability"
-            },
-            {
-              name: "length",
-              label: "Target length",
-              type: "select",
-              required: false,
-              options: [
-                "Short reflection (500–800 words)",
-                "Standard essay (1,200–1,800 words)",
-                "Long research paper (2,500–4,000+ words)"
-              ],
-              defaultValue: "Standard essay (1,200–1,800 words)"
-            },
-            {
-              name: "thesis",
-              label: "Working thesis or angle",
-              type: "textarea",
-              required: false,
-              fullWidth: true,
-              placeholder: "Optional: Share your main argument or ask the AI to propose 2–3 thesis options..."
-            },
-            {
-              name: "keyPoints",
-              label: "Required readings, concepts, or key points",
-              type: "textarea",
-              required: false,
-              fullWidth: true,
-              placeholder: "Optional: List authors, theories, case studies, or rubric criteria to include..."
-            }
-          ],
-          buildPrompt: (v) => {
-            const lines = [
-              "You are an experienced university writing coach. Help me build a clear, rigorous academic essay outline — do not write the full essay for me, just the structured outline and planning guidance.",
-              "",
-              "## Assignment Context",
-              `- **Essay Topic / Prompt:** ${v.topic}`,
-              v.course ? `- **Course / Subject:** ${v.course}` : null,
-              `- **Target Length:** ${v.length}`,
-              v.thesis ? `- **Working Thesis / Angle:** ${v.thesis}` : "- **Working Thesis / Angle:** Not finalized yet — please propose 2 distinct, arguable thesis statements I can choose from.",
-              v.keyPoints ? `- **Key Concepts / Readings to Incorporate:** ${v.keyPoints}` : null,
-              "",
-              "## What I Need You to Produce",
-              "1. **Refined Thesis Statement:** Polish my working thesis (or offer 2 clear options) so it is specific, debatable, and appropriately scoped for the target length.",
-              "2. **Section-by-Section Outline:**",
-              "   - Introduction (hook, relevant context, thesis placement)",
-              "   - Body sections with suggested word-count allocations, clear topic sentences, supporting evidence/examples, and analytical takeaways",
-              "   - Counterargument & rebuttal section (how to address the strongest objection)",
-              "   - Conclusion (synthesis of the argument and broader significance)",
-              "3. **Evidence & Transition Checklist:** Highlight where I will need scholarly sources or primary evidence, and suggest logical transitions between sections."
-            ];
-            return lines.filter((line) => line !== null).join("\n");
-          }
-        },
-        {
-          id: "explain-code",
-          icon: "💻",
-          label: "Explain this code",
-          hint: "Walk through logic, bugs & complexity",
-          example: {
-            language: "Python",
-            level: "Intermediate CS student",
-            goal: "Step-by-step walkthrough + potential edge cases",
-            code: "def binary_search(nums, target):\n    left, right = 0, len(nums) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if nums[mid] == target:\n            return mid\n        elif nums[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1",
-            question: "Why does the loop condition use <= instead of <, and what happens if the list is empty?"
-          },
-          fields: [
-            {
-              name: "language",
-              label: "Programming language",
-              type: "select",
-              required: false,
-              options: [
-                "Python",
-                "JavaScript / TypeScript",
-                "Java",
-                "C / C++",
-                "C#",
-                "SQL",
-                "R",
-                "MATLAB",
-                "Other / Auto-detect"
-              ],
-              defaultValue: "Python"
-            },
-            {
-              name: "level",
-              label: "Your current level",
-              type: "select",
-              required: false,
-              options: [
-                "Beginner (explain fundamentals clearly)",
-                "Intermediate CS student",
-                "Advanced (focus on internals & edge cases)"
-              ],
-              defaultValue: "Intermediate CS student"
-            },
-            {
-              name: "goal",
-              label: "Focus of the explanation",
-              type: "select",
-              required: false,
-              fullWidth: true,
-              options: [
-                "Step-by-step walkthrough + potential edge cases",
-                "High-level purpose and architecture only",
-                "Find bugs, logic errors, or subtle pitfalls",
-                "Time & space complexity analysis (Big-O)"
-              ],
-              defaultValue: "Step-by-step walkthrough + potential edge cases"
-            },
-            {
-              name: "code",
-              label: "Code snippet",
-              type: "textarea",
-              isCode: true,
-              required: true,
-              fullWidth: true,
-              placeholder: "Paste the function, class, or script you want explained..."
-            },
-            {
-              name: "question",
-              label: "Specific question or confusing line",
-              type: "text",
-              required: false,
-              fullWidth: true,
-              placeholder: "Optional: e.g., Why is recursion used here? What does line 8 return?"
-            }
-          ],
-          buildPrompt: (v) => {
-            const langFence = v.language === "Other / Auto-detect" ? "" : v.language.split(" ")[0].toLowerCase();
-            const lines = [
-              "You are a patient computer science teaching assistant. Explain the following code clearly so I genuinely understand how it works.",
-              "",
-              "## Context",
-              `- **Language:** ${v.language}`,
-              `- **My Experience Level:** ${v.level}`,
-              `- **Primary Goal:** ${v.goal}`,
-              v.question ? `- **Specific Question:** ${v.question}` : null,
-              "",
-              "## Code to Explain",
-              "```" + langFence,
-              v.code,
-              "```",
-              "",
-              "## Instructions for Your Explanation",
-              "1. **Plain-English Summary:** In 2–3 sentences, explain what this code accomplishes overall.",
-              "2. **Step-by-Step Trace:** Walk through the logic block by block (or with a small concrete example input showing how variables change).",
-              "3. **Key Concepts & Syntax:** Briefly clarify any tricky syntax, idioms, or data structures used.",
-              "4. **Edge Cases, Bugs & Complexity:** Point out potential bugs or edge cases (e.g., empty inputs, off-by-one errors, null values) and state the time and space complexity where relevant.",
-              v.question ? "5. **Direct Answer:** Directly answer my specific question above." : null
-            ];
-            return lines.filter((line) => line !== null).join("\n");
-          }
-        },
-        {
-          id: "study-plan",
-          icon: "📅",
-          label: "Create a study plan",
-          hint: "Turn syllabus & exam date into a schedule",
-          example: {
-            course: "BIO 202 — Cell & Molecular Biology Midterm",
-            timeframe: "10 days until the exam, ~2 hours available per day",
-            topics: "Membrane transport, cellular respiration, photosynthesis, DNA replication, transcription & translation, gene regulation (lac/trp operons)",
-            weakAreas: "Oxidative phosphorylation steps and operon regulation mechanisms",
-            method: "Active recall, practice questions & spaced review"
-          },
-          fields: [
-            {
-              name: "course",
-              label: "Course / exam name",
-              type: "text",
-              required: true,
-              placeholder: "e.g., MATH 240 Linear Algebra Final"
-            },
-            {
-              name: "timeframe",
-              label: "Time until exam & daily hours",
-              type: "text",
-              required: true,
-              placeholder: "e.g., 2 weeks, 90 minutes on weekdays & 3 hours on weekends"
-            },
-            {
-              name: "topics",
-              label: "Topics / chapters to cover",
-              type: "textarea",
-              required: true,
-              fullWidth: true,
-              placeholder: "List the syllabus units, lectures, or chapters included on the exam..."
-            },
-            {
-              name: "weakAreas",
-              label: "Hardest topics or weak spots",
-              type: "textarea",
-              required: false,
-              fullWidth: true,
-              placeholder: "Optional: Which concepts feel shakiest and need extra review time?"
-            },
-            {
-              name: "method",
-              label: "Preferred study approach",
-              type: "select",
-              required: false,
-              fullWidth: true,
-              options: [
-                "Active recall, practice questions & spaced review",
-                "Concept summaries first, then problem sets",
-                "Flashcards + teaching concepts aloud (Feynman technique)",
-                "Balanced mix of reading, problems & mock tests"
-              ],
-              defaultValue: "Active recall, practice questions & spaced review"
-            }
-          ],
-          buildPrompt: (v) => {
-            const lines = [
-              "You are an academic success coach specializing in evidence-based learning strategies (spaced repetition, interleaving, and active recall). Create a realistic, actionable study plan for my upcoming exam.",
-              "",
-              "## Exam & Schedule Details",
-              `- **Course / Exam:** ${v.course}`,
-              `- **Available Time:** ${v.timeframe}`,
-              `- **Topics to Cover:** ${v.topics}`,
-              v.weakAreas ? `- **Priority Weak Areas:** ${v.weakAreas}` : null,
-              `- **Preferred Study Style:** ${v.method}`,
-              "",
-              "## What I Need",
-              "1. **Day-by-Day Schedule:** Break the plan into clear daily blocks that fit my available hours, prioritizing weak areas early while leaving buffer time before exam day.",
-              "2. **Specific Daily Tasks:** Avoid vague goals like \"review Chapter 3\" — instead give concrete actions (e.g., \"solve 10 practice problems without notes, then review mistakes\").",
-              "3. **Built-in Review Loops:** Schedule quick spaced-repetition check-ins and at least one timed self-test before the exam.",
-              "4. **Quick Self-Check Criteria:** At the end of each phase, tell me how to verify I actually know the material before moving on."
-            ];
-            return lines.filter((line) => line !== null).join("\n");
-          }
-        },
-        {
-          id: "professor-email",
-          icon: "✉️",
-          label: "Write a professional email to a professor",
-          hint: "Clear, polite & respectful academic email",
-          example: {
-            professorName: "Dr. Elena Alvarez",
-            course: "ECON 301 — Econometrics (Section 02)",
-            purpose: "Ask a question about course material / assignment",
-            details: "I'm working on Problem Set 3, Question 4 (omitted variable bias). I derived the sign of the bias using the covariance of X1 and X2, but my result differs from the lecture slide example. Could I stop by office hours Thursday at 2 PM to check my setup?",
-            tone: "Polite, concise & respectful"
-          },
-          fields: [
-            {
-              name: "professorName",
-              label: "Professor's name & title",
-              type: "text",
-              required: false,
-              placeholder: "e.g., Prof. Kim or Dr. Alvarez"
-            },
-            {
-              name: "course",
-              label: "Course name / section",
-              type: "text",
-              required: true,
-              placeholder: "e.g., CS 102 (MWF 10:00 AM)"
-            },
-            {
-              name: "purpose",
-              label: "Purpose of the email",
-              type: "select",
-              required: false,
-              options: [
-                "Ask a question about course material / assignment",
-                "Request a meeting / office hours appointment",
-                "Request a deadline extension",
-                "Follow up on a grade or feedback",
-                "Notify about an absence",
-                "Ask for a letter of recommendation / research opportunity"
-              ],
-              defaultValue: "Ask a question about course material / assignment"
-            },
-            {
-              name: "tone",
-              label: "Tone",
-              type: "select",
-              required: false,
-              options: [
-                "Polite, concise & respectful",
-                "Formal & traditional",
-                "Warm & appreciative"
-              ],
-              defaultValue: "Polite, concise & respectful"
-            },
-            {
-              name: "details",
-              label: "Key context & what you need",
-              type: "textarea",
-              required: true,
-              fullWidth: true,
-              placeholder: "Explain the situation briefly, what you have already tried/checked, and what you are asking for..."
-            }
-          ],
-          buildPrompt: (v) => {
-            const lines = [
-              "Help me write a clear, respectful email to my university professor that respects their time and follows academic etiquette.",
-              "",
-              "## Email Details",
-              v.professorName ? `- **Recipient:** ${v.professorName}` : "- **Recipient:** Professor (leave a [Professor's Name] placeholder)",
-              `- **Course:** ${v.course}`,
-              `- **Purpose:** ${v.purpose}`,
-              `- **Desired Tone:** ${v.tone}`,
-              `- **Key Details & Request:** ${v.details}`,
-              "",
-              "## Output Requirements",
-              "1. **Subject Line:** Provide 2 clear, informative subject line options (including the course code).",
-              "2. **Email Draft:** Keep it concise (ideally under 150–180 words), polite, and easy to scan, with a clear greeting, context, specific ask, and professional sign-off (with placeholders for my name and student ID).",
-              "3. **Quick Etiquette Check:** Flag anything I should double-check before hitting send (such as syllabus policy or attached files)."
-            ];
-            return lines.join("\n");
-          }
-        },
-        {
-          id: "summarize-article",
-          icon: "📰",
-          label: "Summarize a long article",
-          hint: "Distill main claims, methods & takeaways",
-          example: {
-            course: "PSYC 315 — Cognitive Psychology",
-            format: "Structured academic breakdown (Thesis, Evidence, Limitations)",
-            focus: "How the study measured attention switching costs and whether the sample size supports the conclusion.",
-            articleText: "[Paste your full journal article, news piece, or book chapter text here]"
-          },
-          fields: [
-            {
-              name: "course",
-              label: "Course or purpose",
-              type: "text",
-              required: false,
-              placeholder: "e.g., SOC 205 seminar prep or literature review"
-            },
-            {
-              name: "format",
-              label: "Summary format",
-              type: "select",
-              required: false,
-              options: [
-                "Structured academic breakdown (Thesis, Evidence, Limitations)",
-                "Executive summary + bullet-point takeaways",
-                "Plain-English explanation + key terms glossary",
-                "Discussion prep (main claims + critical questions)"
-              ],
-              defaultValue: "Structured academic breakdown (Thesis, Evidence, Limitations)"
-            },
-            {
-              name: "focus",
-              label: "Specific angle or question to focus on",
-              type: "text",
-              required: false,
-              fullWidth: true,
-              placeholder: "Optional: e.g., Focus on methodology, policy implications, or definitions..."
-            },
-            {
-              name: "articleText",
-              label: "Article text or excerpt",
-              type: "textarea",
-              required: true,
-              fullWidth: true,
-              placeholder: "Paste the article, abstract, or reading excerpt here..."
-            }
-          ],
-          buildPrompt: (v) => {
-            const lines = [
-              "You are a careful academic research assistant. Summarize the text below accurately without inventing claims or details not present in the source.",
-              "",
-              "## Reading Context",
-              v.course ? `- **Course / Use Case:** ${v.course}` : null,
-              `- **Preferred Format:** ${v.format}`,
-              v.focus ? `- **Focus Area:** ${v.focus}` : null,
-              "",
-              "## Source Text",
-              "\"\"\"",
-              v.articleText,
-              "\"\"\"",
-              "",
-              "## Summary Requirements",
-              "1. **One-Sentence Core Takeaway:** State the central thesis or finding in one crisp sentence.",
-              "2. **Main Summary:** Follow the preferred format above using clear headings and concise bullet points.",
-              "3. **Key Terms / Concepts:** Define any specialized terminology used in the reading.",
-              "4. **Strengths, Limitations & Open Questions:** Note any limitations mentioned by the author or 2 thoughtful questions I could raise in class discussion."
-            ];
-            return lines.filter((line) => line !== null).join("\n");
-          }
-        },
-        {
-          id: "practice-questions",
-          icon: "🧠",
-          label: "Generate practice questions",
-          hint: "Create exam-style quizzes with answer keys",
-          example: {
-            subject: "Data Structures — Binary Search Trees, AVL Rotations & Heaps",
-            difficulty: "Exam-level (standard university)",
-            questionType: "Mixed (multiple-choice, short answer & problem-solving)",
-            count: "10 questions",
-            answerMode: "Put a full answer key with explanations at the end",
-            notes: "Focus on time complexity of insert/delete, identifying invalid BSTs, and tracing min-heapify."
-          },
-          fields: [
-            {
-              name: "subject",
-              label: "Course / topic",
-              type: "text",
-              required: true,
-              placeholder: "e.g., Organic Chemistry — SN1 vs. SN2 reactions"
-            },
-            {
-              name: "difficulty",
-              label: "Difficulty level",
-              type: "select",
-              required: false,
-              options: [
-                "Introductory (foundational recall & concepts)",
-                "Exam-level (standard university)",
-                "Challenging (multi-step application & synthesis)"
-              ],
-              defaultValue: "Exam-level (standard university)"
-            },
-            {
-              name: "questionType",
-              label: "Question format",
-              type: "select",
-              required: false,
-              options: [
-                "Mixed (multiple-choice, short answer & problem-solving)",
-                "Multiple-choice only (with plausible distractors)",
-                "Short-answer & conceptual questions",
-                "Worked problems / case scenarios"
-              ],
-              defaultValue: "Mixed (multiple-choice, short answer & problem-solving)"
-            },
-            {
-              name: "count",
-              label: "Number of questions",
-              type: "select",
-              required: false,
-              options: ["5 questions", "10 questions", "15 questions"],
-              defaultValue: "10 questions"
-            },
-            {
-              name: "answerMode",
-              label: "Answer key style",
-              type: "select",
-              required: false,
-              fullWidth: true,
-              options: [
-                "Put a full answer key with explanations at the end",
-                "Interactive quiz mode (ask me one question at a time and grade my answer)",
-                "Provide hints first, then full solutions separately"
-              ],
-              defaultValue: "Put a full answer key with explanations at the end"
-            },
-            {
-              name: "notes",
-              label: "Lecture notes, key terms, or syllabus scope",
-              type: "textarea",
-              required: false,
-              fullWidth: true,
-              placeholder: "Optional: Paste lecture notes, formulas, or specific subtopics to test..."
-            }
-          ],
-          buildPrompt: (v) => {
-            const lines = [
-              "You are a university instructor designing high-quality exam practice material that tests genuine understanding rather than simple memorization.",
-              "",
-              "## Quiz Specifications",
-              `- **Course / Topic:** ${v.subject}`,
-              `- **Difficulty Level:** ${v.difficulty}`,
-              `- **Question Format:** ${v.questionType}`,
-              `- **Number of Questions:** ${v.count}`,
-              `- **Answer Format:** ${v.answerMode}`,
-              v.notes ? `- **Scope / Reference Notes:** ${v.notes}` : null,
-              "",
-              "## Instructions",
-              "1. Write clear, unambiguous university-level questions that progress from core understanding to applied reasoning.",
-              "2. For multiple-choice questions, include realistic distractors based on common student misconceptions.",
-              "3. Follow the requested answer format above, explaining *why* the correct answer works (and why common traps are wrong)."
-            ];
-            return lines.filter((line) => line !== null).join("\n");
-          }
-        }
-      ];
-
-      // DOM elements
-      const taskGridEl = document.getElementById("taskGrid");
-      const activeTaskTitleEl = document.getElementById("activeTaskTitle");
-      const dynamicFieldsEl = document.getElementById("dynamicFields");
-      const promptFormEl = document.getElementById("promptForm");
-      const outputCardEl = document.getElementById("outputCard");
-      const promptOutputEl = document.getElementById("promptOutput");
-      const wordCountBadgeEl = document.getElementById("wordCountBadge");
-      const copyBtnEl = document.getElementById("copyBtn");
-      const copyIconEl = document.getElementById("copyIcon");
-      const copyTextEl = document.getElementById("copyText");
-      const fillExampleBtnEl = document.getElementById("fillExampleBtn");
-      const clearFieldsBtnEl = document.getElementById("clearFieldsBtn");
-      const themeToggleEl = document.getElementById("themeToggle");
-      const themeIconEl = document.getElementById("themeIcon");
-      const themeTextEl = document.getElementById("themeText");
-
-      let activeTaskId = TASKS[0].id;
-      const formDrafts = {};
-      let copyResetTimer = null;
-
-      // Safe storage helpers
-      function getStoredTheme() {
-        try {
-          return localStorage.getItem("student-prompt-helper-theme");
-        } catch (err) {
-          return null;
-        }
-      }
-
-      function saveStoredTheme(theme) {
-        try {
-          localStorage.setItem("student-prompt-helper-theme", theme);
-        } catch (err) {
-          // Ignore storage errors in restricted environments
-        }
-      }
-
-      function applyTheme(theme) {
-        const isDark = theme === "dark";
-        if (isDark) {
-          document.documentElement.setAttribute("data-theme", "dark");
-        } else {
-          document.documentElement.removeAttribute("data-theme");
-        }
-        themeToggleEl.setAttribute("aria-pressed", String(isDark));
-        themeIconEl.textContent = isDark ? "☀️" : "🌙";
-        themeTextEl.textContent = isDark ? "Light mode" : "Dark mode";
-      }
-
-      function initTheme() {
-        const saved = getStoredTheme();
-        if (saved === "dark" || saved === "light") {
-          applyTheme(saved);
-          return;
-        }
-        const prefersDark =
-          window.matchMedia &&
-          window.matchMedia("(prefers-color-scheme: dark)").matches;
-        applyTheme(prefersDark ? "dark" : "light");
-      }
-
-      themeToggleEl.addEventListener("click", () => {
-        const currentIsDark = document.documentElement.getAttribute("data-theme") === "dark";
-        const nextTheme = currentIsDark ? "light" : "dark";
-        applyTheme(nextTheme);
-        saveStoredTheme(nextTheme);
-      });
-
-      function getActiveTask() {
-        return TASKS.find((task) => task.id === activeTaskId) || TASKS[0];
-      }
-
-      function saveCurrentDraft() {
-        const task = getActiveTask();
-        const values = {};
-        task.fields.forEach((field) => {
-          const input = document.getElementById(`field-${field.name}`);
-          if (input) {
-            values[field.name] = input.value;
-          }
-        });
-        formDrafts[task.id] = values;
-      }
-
-      function updateTaskButtonStates() {
-        const buttons = taskGridEl.querySelectorAll(".task-btn");
-        buttons.forEach((btn) => {
-          btn.setAttribute("aria-pressed", String(btn.dataset.taskId === activeTaskId));
-        });
-      }
-
-      function renderTaskButtons() {
-        taskGridEl.innerHTML = "";
-        TASKS.forEach((task) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "task-btn";
-          btn.dataset.taskId = task.id;
-          btn.setAttribute("aria-pressed", String(task.id === activeTaskId));
-
-          const icon = document.createElement("span");
-          icon.className = "task-icon";
-          icon.setAttribute("aria-hidden", "true");
-          icon.textContent = task.icon;
-
-          const label = document.createElement("span");
-          label.className = "task-label";
-          label.textContent = task.label;
-
-          const hint = document.createElement("span");
-          hint.className = "task-hint";
-          hint.textContent = task.hint;
-
-          btn.append(icon, label, hint);
-          btn.addEventListener("click", () => {
-            if (task.id === activeTaskId) return;
-            saveCurrentDraft();
-            activeTaskId = task.id;
-            updateTaskButtonStates();
-            renderFormFields();
-            hideOutput();
-          });
-
-          taskGridEl.appendChild(btn);
-        });
-      }
-
-      function renderFormFields() {
-        const task = getActiveTask();
-        activeTaskTitleEl.textContent = `${task.icon} ${task.label}`;
-        dynamicFieldsEl.innerHTML = "";
-        const savedDraft = formDrafts[task.id] || {};
-
-        task.fields.forEach((field) => {
-          const wrapper = document.createElement("div");
-          wrapper.className = field.fullWidth ? "field full-width" : "field";
-          wrapper.dataset.fieldName = field.name;
-
-          const label = document.createElement("label");
-          label.setAttribute("for", `field-${field.name}`);
-          label.textContent = field.label;
-
-          if (field.required) {
-            const req = document.createElement("span");
-            req.className = "required-mark";
-            req.textContent = "*";
-            req.setAttribute("aria-hidden", "true");
-            label.appendChild(req);
-          } else {
-            const opt = document.createElement("span");
-            opt.className = "optional-tag";
-            opt.textContent = "(optional)";
-            label.appendChild(opt);
-          }
-
-          let control;
-          if (field.type === "textarea") {
-            control = document.createElement("textarea");
-            if (field.isCode) {
-              control.className = "is-code";
-              control.spellcheck = false;
-            }
-          } else if (field.type === "select") {
-            control = document.createElement("select");
-            field.options.forEach((optionText) => {
-              const option = document.createElement("option");
-              option.value = optionText;
-              option.textContent = optionText;
-              control.appendChild(option);
-            });
-          } else {
-            control = document.createElement("input");
-            control.type = "text";
-          }
-
-          control.id = `field-${field.name}`;
-          control.name = field.name;
-          if (field.placeholder) {
-            control.placeholder = field.placeholder;
-          }
-          if (field.required) {
-            control.required = true;
-          }
-
-          if (Object.prototype.hasOwnProperty.call(savedDraft, field.name)) {
-            control.value = savedDraft[field.name];
-          } else if (field.defaultValue !== undefined) {
-            control.value = field.defaultValue;
-          }
-
-          const errorMsg = document.createElement("span");
-          errorMsg.className = "field-error";
-          errorMsg.textContent = `Please enter ${field.label.toLowerCase()}.`;
-
-          control.addEventListener("input", () => {
-            wrapper.classList.remove("has-error");
-            saveCurrentDraft();
-          });
-
-          control.addEventListener("change", () => {
-            wrapper.classList.remove("has-error");
-            saveCurrentDraft();
-          });
-
-          wrapper.append(label, control, errorMsg);
-          dynamicFieldsEl.appendChild(wrapper);
-        });
-      }
-
-      function hideOutput() {
-        outputCardEl.classList.remove("visible");
-      }
-
-      function collectAndValidate() {
-        const task = getActiveTask();
-        const values = {};
-        let firstInvalidControl = null;
-
-        task.fields.forEach((field) => {
-          const wrapper = dynamicFieldsEl.querySelector(`[data-field-name="${field.name}"]`);
-          const control = document.getElementById(`field-${field.name}`);
-          const rawValue = control ? control.value : "";
-          const trimmedValue = field.isCode ? rawValue.trimEnd() : rawValue.trim();
-
-          if (field.required && trimmedValue.length === 0) {
-            if (wrapper) wrapper.classList.add("has-error");
-            if (!firstInvalidControl) firstInvalidControl = control;
-          } else {
-            if (wrapper) wrapper.classList.remove("has-error");
-          }
-
-          values[field.name] = trimmedValue;
-        });
-
-        if (firstInvalidControl) {
-          firstInvalidControl.focus();
-          return null;
-        }
-
-        return values;
-      }
-
-      function showGeneratedPrompt(promptText) {
-        promptOutputEl.textContent = promptText;
-        const words = promptText.trim().split(/\s+/).filter(Boolean).length;
-        wordCountBadgeEl.textContent = `${words} ${words === 1 ? "word" : "words"}`;
-        outputCardEl.classList.add("visible");
-        resetCopyButton();
-        outputCardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }
-
-      function resetCopyButton() {
-        if (copyResetTimer) {
-          clearTimeout(copyResetTimer);
-          copyResetTimer = null;
-        }
-        copyBtnEl.classList.remove("copied");
-        copyIconEl.textContent = "📋";
-        copyTextEl.textContent = "Copy";
-      }
-
-      async function copyPromptToClipboard() {
-        const text = promptOutputEl.textContent;
-        if (!text) return;
-
-        let copied = false;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          try {
-            await navigator.clipboard.writeText(text);
-            copied = true;
-          } catch (err) {
-            copied = false;
-          }
-        }
-
-        if (!copied) {
-          const helper = document.createElement("textarea");
-          helper.value = text;
-          helper.setAttribute("readonly", "");
-          helper.style.position = "fixed";
-          helper.style.opacity = "0";
-          document.body.appendChild(helper);
-          helper.select();
-          try {
-            copied = document.execCommand("copy");
-          } catch (err) {
-            copied = false;
-          }
-          document.body.removeChild(helper);
-        }
-
-        if (copied) {
-          copyBtnEl.classList.add("copied");
-          copyIconEl.textContent = "✓";
-          copyTextEl.textContent = "Copied!";
-          if (copyResetTimer) clearTimeout(copyResetTimer);
-          copyResetTimer = setTimeout(resetCopyButton, 2000);
-        }
-      }
-
-      promptFormEl.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const values = collectAndValidate();
-        if (!values) return;
-        const task = getActiveTask();
-        const generated = task.buildPrompt(values);
-        showGeneratedPrompt(generated);
-      });
-
-      fillExampleBtnEl.addEventListener("click", () => {
-        const task = getActiveTask();
-        const example = task.example || {};
-        task.fields.forEach((field) => {
-          const control = document.getElementById(`field-${field.name}`);
-          const wrapper = dynamicFieldsEl.querySelector(`[data-field-name="${field.name}"]`);
-          if (control && example[field.name] !== undefined) {
-            control.value = example[field.name];
-          }
-          if (wrapper) {
-            wrapper.classList.remove("has-error");
-          }
-        });
-        saveCurrentDraft();
-      });
-
-      clearFieldsBtnEl.addEventListener("click", () => {
-        const task = getActiveTask();
-        task.fields.forEach((field) => {
-          const control = document.getElementById(`field-${field.name}`);
-          const wrapper = dynamicFieldsEl.querySelector(`[data-field-name="${field.name}"]`);
-          if (control) {
-            control.value = field.defaultValue !== undefined ? field.defaultValue : "";
-          }
-          if (wrapper) {
-            wrapper.classList.remove("has-error");
-          }
-        });
-        delete formDrafts[task.id];
-        hideOutput();
-      });
-
-      copyBtnEl.addEventListener("click", copyPromptToClipboard);
-
-      // Initialize app
-      initTheme();
-      renderTaskButtons();
-      renderFormFields();
-    })();
-  </script>
+  <script src="script.js"></script>
 </body>
 </html>

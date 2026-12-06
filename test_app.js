@@ -10,33 +10,20 @@ const html = fs.readFileSync(htmlPath, "utf8");
 const css = fs.readFileSync(cssPath, "utf8");
 const scriptCode = fs.readFileSync(jsPath, "utf8");
 
-// 1. Static HTML, CSS & JS link checks
-assert(html.includes("<title>Student Prompt Helper</title>"), "Missing title tag");
-assert(html.includes("<h1>Student Prompt Helper</h1>"), "Missing H1 title");
-assert(
-  html.includes("Get better AI prompts for your university work"),
-  "Missing subtitle"
-);
-assert(
-  html.includes('name="viewport"') && html.includes("width=device-width"),
-  "Missing responsive viewport meta tag"
-);
-assert(
-  html.includes('<link rel="stylesheet" href="style.css"'),
-  "Missing link to style.css"
-);
-assert(
-  html.includes('<script src="script.js"></script>'),
-  "Missing script tag for script.js"
-);
-assert(css.includes('[data-theme="dark"]'), "Missing dark mode CSS in style.css");
-assert(!/<style>/i.test(html), "Inline <style> should be moved to style.css");
-assert(!/<script>[\s\S]*\S[\s\S]*<\/script>/i.test(html), "Inline <script> code should be moved to script.js");
+// 1. Static HTML, CSS & JS checks
+assert(html.includes("<title>Student AI Task Manager</title>"), "Missing upgraded title tag");
+assert(html.includes("<h1>Student AI Task Manager</h1>"), "Missing H1 title");
+assert(html.includes('<link rel="stylesheet" href="style.css"'), "Missing link to style.css");
+assert(html.includes('<script src="script.js"></script>'), "Missing script tag for script.js");
+assert(html.includes('name="viewport"') && html.includes("width=device-width"), "Missing viewport meta");
+assert(css.includes('[data-theme="dark"]'), "Missing dark mode CSS");
+assert(css.includes("@media (max-width: 720px)"), "Missing tablet/mobile breakpoint");
+assert(css.includes("@media (max-width: 480px)"), "Missing narrow mobile breakpoint");
+assert(!/api\.openai\.com|generativelanguage\.googleapis\.com|api\.anthropic\.com/i.test(scriptCode), "Must not connect to paid AI APIs");
 
-// 2. Lightweight DOM simulation to execute the real app script
+// 2. Lightweight DOM simulation
 class MockClassList {
-  constructor(el) {
-    this.el = el;
+  constructor() {
     this.set = new Set();
   }
   add(...names) {
@@ -44,6 +31,19 @@ class MockClassList {
   }
   remove(...names) {
     names.forEach((n) => this.set.delete(n));
+  }
+  toggle(name, force) {
+    if (force === undefined) {
+      if (this.set.has(name)) {
+        this.set.delete(name);
+        return false;
+      }
+      this.set.add(name);
+      return true;
+    }
+    if (force) this.set.add(name);
+    else this.set.delete(name);
+    return Boolean(force);
   }
   contains(name) {
     return this.set.has(name);
@@ -58,20 +58,16 @@ class MockElement {
     this.dataset = {};
     this.style = {};
     this.listeners = {};
-    this.classList = new MockClassList(this);
-    this._className = "";
+    this.classList = new MockClassList();
     this._id = "";
     this._textContent = "";
     this.value = "";
     this.required = false;
-    this.type = "";
-    this.name = "";
-    this.placeholder = "";
+    this.hidden = false;
+    this.href = "";
     this.focused = false;
-    this.scrolled = false;
   }
   set className(val) {
-    this._className = val;
     this.classList.set = new Set(String(val).split(/\s+/).filter(Boolean));
   }
   get className() {
@@ -117,9 +113,7 @@ class MockElement {
     this.attributes[k] = String(v);
   }
   getAttribute(k) {
-    return Object.prototype.hasOwnProperty.call(this.attributes, k)
-      ? this.attributes[k]
-      : null;
+    return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null;
   }
   removeAttribute(k) {
     delete this.attributes[k];
@@ -147,17 +141,27 @@ class MockElement {
     activeFocus = this;
   }
   select() {}
-  scrollIntoView() {
-    this.scrolled = true;
+  scrollIntoView() {}
+  matchesSelector(selector) {
+    if (selector === "*") return true;
+    if (selector.startsWith(".")) return this.classList.contains(selector.slice(1));
+    const attrMatch = selector.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
+    if (attrMatch) {
+      const attr = attrMatch[1];
+      const expected = attrMatch[2];
+      if (attr.startsWith("data-")) {
+        const camel = attr.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        if (!(camel in this.dataset)) return false;
+        return expected === undefined ? true : this.dataset[camel] === expected;
+      }
+    }
+    return false;
   }
   querySelectorAll(selector) {
     const results = [];
     const walk = (node) => {
       for (const child of node.children) {
-        if (selector === "*") results.push(child);
-        else if (selector.startsWith(".") && child.classList.contains(selector.slice(1))) {
-          results.push(child);
-        }
+        if (child.matchesSelector(selector)) results.push(child);
         walk(child);
       }
     };
@@ -165,44 +169,132 @@ class MockElement {
     return results;
   }
   querySelector(selector) {
-    const m = selector.match(/^\[data-field-name="([^"]+)"\]$/);
-    if (m) {
-      const target = m[1];
-      return this.children.find((c) => c.dataset.fieldName === target) || null;
-    }
-    return null;
+    return this.querySelectorAll(selector)[0] || null;
   }
 }
 
 const elementsById = new Map();
+const rootTree = new MockElement("root");
 let activeFocus = null;
 let copiedClipboard = "";
+const openedUrls = [];
 const storage = {};
 
-function makeEl(id, tag = "div") {
+function makeEl(id, tag = "div", dataset = {}, classes = []) {
   const el = new MockElement(tag);
   el.id = id;
+  Object.assign(el.dataset, dataset);
+  classes.forEach((c) => el.classList.add(c));
+  rootTree.appendChild(el);
   return el;
 }
 
 const docEl = new MockElement("html");
 const bodyEl = new MockElement("body");
 
-makeEl("taskGrid", "div");
-makeEl("activeTaskTitle", "span");
-makeEl("dynamicFields", "div");
-makeEl("promptForm", "form");
-makeEl("outputCard", "section");
-makeEl("promptOutput", "pre");
-makeEl("wordCountBadge", "span");
-makeEl("copyBtn", "button");
-makeEl("copyIcon", "span");
-makeEl("copyText", "span");
-makeEl("fillExampleBtn", "button");
-makeEl("clearFieldsBtn", "button");
+// Navigation & views
+makeEl("nav-workspace", "button", { view: "workspace" }, ["nav-tab", "active"]);
+makeEl("nav-teammates", "button", { view: "teammates" }, ["nav-tab"]);
+makeEl("nav-history", "button", { view: "history" }, ["nav-tab"]);
+makeEl("view-workspace", "section", {}, ["app-view", "active"]);
+makeEl("view-teammates", "section", {}, ["app-view"]);
+makeEl("view-history", "section", {}, ["app-view"]);
+makeEl("guideToggle", "button");
+makeEl("beginnerGuide", "aside").hidden = true;
+makeEl("closeGuideBtn", "button");
 makeEl("themeToggle", "button");
 makeEl("themeIcon", "span");
 makeEl("themeText", "span");
+makeEl("historyCountBadge", "span");
+
+// Progress steps
+const progressSteps = makeEl("progressSteps", "div");
+[1, 2, 3, 4].forEach((n) => {
+  const s = new MockElement("div");
+  s.classList.add("progress-step");
+  s.dataset.step = String(n);
+  progressSteps.appendChild(s);
+});
+
+// Builder & Core Fields
+makeEl("taskGrid", "div");
+makeEl("activeTaskHeading", "h3");
+makeEl("taskSpecificSection", "div");
+makeEl("dynamicFields", "div");
+const assignmentForm = makeEl("assignmentForm", "form");
+[
+  "topic",
+  "course",
+  "instructions",
+  "academicLevel",
+  "outputStyle",
+  "wordCount",
+  "requiredFormat",
+  "deadline",
+  "lecturerInstructions",
+  "additionalRequirements"
+].forEach((name) => {
+  const wrapper = new MockElement("div");
+  wrapper.classList.add("field");
+  wrapper.dataset.fieldName = name;
+  const input = new MockElement(name === "academicLevel" || name === "outputStyle" ? "select" : "input");
+  input.id = `field-${name}`;
+  if (name === "academicLevel") input.value = "Intermediate";
+  if (name === "outputStyle") input.value = "Detailed";
+  wrapper.appendChild(input);
+  assignmentForm.appendChild(wrapper);
+});
+makeEl("fillExampleBtn", "button");
+makeEl("clearFieldsBtn", "button");
+
+// Results, analysis & prompt editor
+makeEl("resultsSection", "section").hidden = true;
+makeEl("analysisGrid", "div");
+makeEl("promptOutput", "textarea");
+makeEl("wordCountBadge", "span");
+makeEl("charCountBadge", "span");
+makeEl("copyBtn", "button");
+makeEl("copyIcon", "span");
+makeEl("copyText", "span");
+makeEl("resetPromptBtn", "button");
+makeEl("saveHistoryBtn", "button");
+["reasoning", "selfcheck", "clarity", "sources"].forEach((key) => {
+  makeEl(`improve-${key}`, "button", { improve: key }, ["chip-btn"]);
+});
+
+// Teammates & Handover
+makeEl("teammateSection", "section").hidden = true;
+makeEl("teammateGrid", "div");
+makeEl("recommendationReason", "p");
+makeEl("acceptRecommendedBtn", "button");
+makeEl("openCompareBtn", "button");
+makeEl("otherAiPanel", "div").hidden = true;
+makeEl("customAiUrl", "input").value = "https://www.perplexity.ai/";
+makeEl("customAiError", "span").hidden = true;
+makeEl("preset-perplexity", "button", { presetUrl: "https://www.perplexity.ai/", presetName: "Perplexity" });
+
+makeEl("handoverSection", "section").hidden = true;
+makeEl("selectedAiBadge", "span");
+makeEl("copyCompleteBtn", "button");
+makeEl("handoverBanner", "div").hidden = true;
+makeEl("handoverBannerTitle", "strong");
+makeEl("handoverBannerText", "p");
+makeEl("fallbackLaunchLink", "a").hidden = true;
+makeEl("reCopyBtn", "button");
+["chatgpt", "claude", "gemini", "grok", "other"].forEach((ai) => {
+  makeEl(`launch-${ai}`, "button", { launchAi: ai }, ["ai-launch-btn"]);
+});
+
+// Compare & History
+makeEl("compareGrid", "div");
+makeEl("compareTableBody", "tbody");
+makeEl("historyList", "div");
+makeEl("historyEmpty", "div");
+makeEl("historySearch", "input");
+makeEl("clearHistoryBtn", "button");
+makeEl("clearHistoryConfirm", "div").hidden = true;
+makeEl("confirmClearHistoryBtn", "button");
+makeEl("cancelClearHistoryBtn", "button");
 
 const context = {
   document: {
@@ -210,6 +302,7 @@ const context = {
     body: bodyEl,
     getElementById: (id) => elementsById.get(id) || null,
     createElement: (tag) => new MockElement(tag),
+    querySelectorAll: (sel) => rootTree.querySelectorAll(sel),
     execCommand: (cmd) => {
       if (cmd === "copy") {
         const helper = bodyEl.children[bodyEl.children.length - 1];
@@ -220,7 +313,11 @@ const context = {
     }
   },
   window: {
-    matchMedia: () => ({ matches: false })
+    matchMedia: () => ({ matches: false }),
+    open: (url) => {
+      openedUrls.push(url);
+      return { closed: false };
+    }
   },
   navigator: {
     clipboard: {
@@ -235,76 +332,121 @@ const context = {
       storage[k] = String(v);
     }
   },
+  URL,
   setTimeout,
   clearTimeout
 };
 
 vm.runInNewContext(scriptCode, context);
 
-// 3. Verify rendered tasks
-const taskGrid = elementsById.get("taskGrid");
-const expectedLabels = [
-  "Write an essay outline",
-  "Explain this code",
-  "Create a study plan",
-  "Write a professional email to a professor",
-  "Summarize a long article",
-  "Generate practice questions"
-];
-assert.strictEqual(taskGrid.children.length, 6, "Expected 6 task buttons");
-expectedLabels.forEach((label, idx) => {
-  const btn = taskGrid.children[idx];
-  assert(btn.textContent.includes(label), `Missing task button: ${label}`);
-});
-
-// 4. Verify dark mode toggle
-const themeToggle = elementsById.get("themeToggle");
-assert.strictEqual(docEl.getAttribute("data-theme"), null);
-themeToggle.click();
-assert.strictEqual(docEl.getAttribute("data-theme"), "dark");
-assert.strictEqual(storage["student-prompt-helper-theme"], "dark");
-assert.strictEqual(themeToggle.getAttribute("aria-pressed"), "true");
-themeToggle.click();
-assert.strictEqual(docEl.getAttribute("data-theme"), null);
-assert.strictEqual(storage["student-prompt-helper-theme"], "light");
-
-// 5. Verify validation blocks empty submit
-const promptForm = elementsById.get("promptForm");
-const outputCard = elementsById.get("outputCard");
-promptForm.dispatchEvent("submit");
-assert(!outputCard.classList.contains("visible"), "Output should stay hidden when required field is empty");
-assert(activeFocus && activeFocus.id === "field-topic", "First invalid field should be focused");
-
-// 6. Verify all 6 tasks: switch, fill example, generate, copy, clear
 (async () => {
+  // Test 1: 6 existing categories + Custom assignment rendered
+  const taskGrid = elementsById.get("taskGrid");
+  assert.strictEqual(taskGrid.children.length, 7, "Expected 6 existing categories + custom assignment");
+
+  // Test 2: Dark mode toggle & persistence
+  const themeToggle = elementsById.get("themeToggle");
+  themeToggle.click();
+  assert.strictEqual(docEl.getAttribute("data-theme"), "dark");
+  assert.strictEqual(storage["student-ai-task-manager-theme"], "dark");
+  themeToggle.click();
+  assert.strictEqual(docEl.getAttribute("data-theme"), null);
+
+  // Test 3: Required field validation
+  assignmentForm.dispatchEvent("submit");
+  assert(elementsById.get("resultsSection").hidden, "Should block submission when topic is empty");
+  assert(activeFocus && activeFocus.id === "field-topic", "Topic field should receive focus");
+
+  // Test 4: Generate assignment across all 7 categories, check local analysis, recommendations & prompt
   const fillExampleBtn = elementsById.get("fillExampleBtn");
-  const clearFieldsBtn = elementsById.get("clearFieldsBtn");
   const promptOutput = elementsById.get("promptOutput");
-  const wordCountBadge = elementsById.get("wordCountBadge");
-  const copyBtn = elementsById.get("copyBtn");
-  const copyText = elementsById.get("copyText");
+  const analysisGrid = elementsById.get("analysisGrid");
+  const recommendationReason = elementsById.get("recommendationReason");
 
   for (let i = 0; i < taskGrid.children.length; i++) {
-    const btn = taskGrid.children[i];
-    btn.click();
-    assert.strictEqual(btn.getAttribute("aria-pressed"), "true");
-
+    taskGrid.children[i].click();
     fillExampleBtn.click();
-    promptForm.dispatchEvent("submit");
+    assignmentForm.dispatchEvent("submit");
 
-    assert(outputCard.classList.contains("visible"), `Output not visible for task ${i}`);
-    const out = promptOutput.textContent;
-    assert(out.length > 150, `Generated prompt too short for task ${i}`);
-    assert(/\d+ words/.test(wordCountBadge.textContent), "Word count badge missing");
-
-    await copyBtn.click();
-    await new Promise((r) => setTimeout(r, 10));
-    assert.strictEqual(copiedClipboard, out, `Clipboard mismatch on task ${i}`);
-    assert.strictEqual(copyText.textContent, "Copied!");
-
-    clearFieldsBtn.click();
-    assert(!outputCard.classList.contains("visible"), `Output should hide on clear for task ${i}`);
+    assert(!elementsById.get("resultsSection").hidden, `Results hidden on task ${i}`);
+    assert(!elementsById.get("teammateSection").hidden, `Teammates hidden on task ${i}`);
+    assert(!elementsById.get("handoverSection").hidden, `Handover hidden on task ${i}`);
+    assert.strictEqual(analysisGrid.children.length, 6, "Expected 6 local analysis blocks");
+    assert(promptOutput.value.length > 200, `Prompt too short on task ${i}`);
+    assert(recommendationReason.textContent.includes("Rule match:"), "Missing transparent rule explanation");
   }
 
-  console.log("ALL_CHECKS_PASSED: 6 tasks, theme toggle, validation, prompt generation, copy, and clear verified.");
+  // Test 5: Prompt editing + improvement templates + reset
+  const basePrompt = promptOutput.value;
+  elementsById.get("improve-reasoning").click();
+  elementsById.get("improve-reasoning").click(); // idempotency check
+  const matches = promptOutput.value.match(/### Reasoning & Transparency/g) || [];
+  assert.strictEqual(matches.length, 1, "Improvement block must not duplicate");
+  promptOutput.value += "\nCustom student note.";
+  elementsById.get("resetPromptBtn").click();
+  assert.strictEqual(promptOutput.value, basePrompt, "Reset should restore generated prompt");
+
+  // Test 6: Smart AI Handover across all 5 launch buttons (ChatGPT, Claude, Gemini, Grok, Other AI)
+  const expectedUrls = {
+    chatgpt: "https://chatgpt.com/",
+    claude: "https://claude.ai/",
+    gemini: "https://gemini.google.com/",
+    grok: "https://grok.com/",
+    other: "https://www.perplexity.ai/"
+  };
+  // Verify every static getElementById in script.js exists in index.html
+  const staticIds = new Set();
+  const idRegex = /document\.getElementById\("([a-zA-Z0-9_-]+)"\)/g;
+  let m;
+  while ((m = idRegex.exec(scriptCode)) !== null) {
+    staticIds.add(m[1]);
+  }
+  staticIds.forEach((id) => {
+    assert(
+      html.includes(`id="${id}"`),
+      `index.html is missing id="${id}" referenced in script.js`
+    );
+  });
+
+  for (const [aiKey, url] of Object.entries(expectedUrls)) {
+    copiedClipboard = "";
+    elementsById.get(`launch-${aiKey}`).click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(copiedClipboard, promptOutput.value, `Clipboard mismatch on launch-${aiKey}`);
+    assert.strictEqual(openedUrls[openedUrls.length - 1], url, `Opened wrong URL for ${aiKey}`);
+    assert(!elementsById.get("handoverBanner").hidden, "Handover confirmation banner should be visible");
+  }
+
+  // Test 7: Invalid custom URL validation for Other AI
+  elementsById.get("customAiUrl").value = "not-a-valid-url";
+  elementsById.get("launch-other").click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert(!elementsById.get("customAiError").hidden, "Invalid custom URL should show error");
+  elementsById.get("customAiUrl").value = "https://copilot.microsoft.com/";
+
+  // Test 8: History view (saved items, search, reopen, copy, delete, clear all)
+  elementsById.get("nav-history").click();
+  const historyList = elementsById.get("historyList");
+  assert.strictEqual(historyList.children.length, 5, "Expected 5 saved handover records in history");
+
+  // Reopen first item after clearing workspace
+  elementsById.get("clearFieldsBtn").click();
+  assert(elementsById.get("resultsSection").hidden, "Clear should reset workspace");
+  historyList.children[0].children[1].children[0].click(); // Reopen button
+  assert(!elementsById.get("resultsSection").hidden, "Reopen should restore results");
+
+  // Delete one item
+  elementsById.get("nav-history").click();
+  historyList.children[0].children[1].children[2].click(); // Delete button
+  assert.strictEqual(historyList.children.length, 4, "Delete should remove one item");
+
+  // Clear all history
+  elementsById.get("clearHistoryBtn").click();
+  elementsById.get("confirmClearHistoryBtn").click();
+  assert.strictEqual(historyList.children.length, 0, "Confirm clear should empty history");
+  assert(!elementsById.get("historyEmpty").hidden, "Empty state should show when history cleared");
+
+  console.log(
+    "ALL_UPGRADE_CHECKS_PASSED: 7 task categories, local analysis, prompt edit/improve/reset, 5 AI teammates & handover links, clipboard, history CRUD, validation, and dark mode verified."
+  );
 })();
