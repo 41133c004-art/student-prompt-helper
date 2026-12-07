@@ -199,6 +199,54 @@
               </div>
             </div>
 
+            <!-- Document Reader & Multi-File Upload -->
+            <div class="form-subsection" id="documentUploadSection">
+              <div class="upload-section-head">
+                <div>
+                  <h3 class="subsection-heading">Upload Course Documents (PDF, DOCX, PPTX, TXT)</h3>
+                  <p class="upload-helper-text">
+                    Upload syllabi, articles, lecture slides, or assignment briefs. Text is extracted locally in your browser and connected to your chosen task.
+                  </p>
+                </div>
+                <div class="upload-bulk-actions" id="uploadBulkActions" hidden>
+                  <span class="meta-badge" id="uploadedSummaryBadge">0 files</span>
+                  <button type="button" id="removeAllFilesBtn" class="ghost-btn danger-ghost">Remove All Files</button>
+                </div>
+              </div>
+
+              <div
+                id="uploadDropzone"
+                class="upload-dropzone"
+                tabindex="0"
+                role="button"
+                aria-label="Upload PDF, Word, PowerPoint, or text files by clicking or dragging and dropping"
+              >
+                <input
+                  type="file"
+                  id="fileInput"
+                  class="visually-hidden"
+                  multiple
+                  accept=".pdf,.docx,.pptx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain"
+                />
+                <div class="dropzone-icon" aria-hidden="true">📂</div>
+                <p class="dropzone-title">Drag &amp; drop files here, or <span class="dropzone-link">browse from your device</span></p>
+                <p class="dropzone-formats">Supports multiple files: <strong>PDF</strong>, <strong>DOCX</strong>, <strong>PPTX</strong>, <strong>TXT</strong> — extracted locally with zero backend upload</p>
+              </div>
+
+              <div id="uploadedFilesList" class="uploaded-files-list" hidden></div>
+
+              <div id="extractedPreviewSection" class="extracted-preview-section" hidden>
+                <div class="preview-header">
+                  <div>
+                    <h4>Extracted Content Preview &amp; Editor</h4>
+                    <p>Review or edit extracted text below, and toggle which documents are included in your final prompt.</p>
+                  </div>
+                  <span class="meta-badge" id="includedDocsBadge">0 included</span>
+                </div>
+                <div id="extractedDocsContainer" class="extracted-docs-container"></div>
+              </div>
+            </div>
+
             <!-- Dynamic Task-Specific Fields -->
             <div class="form-subsection" id="taskSpecificSection">
               <h3 class="subsection-heading" id="taskSpecificHeading">Category-Specific Inputs</h3>
@@ -549,6 +597,8 @@
     </footer>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="document-reader.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

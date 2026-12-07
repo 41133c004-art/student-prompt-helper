@@ -11,7 +11,12 @@ A client-side SaaS-style workspace that helps university students plan assignmen
    - Collects assignment topic, course/subject, pasted lecturer instructions, academic level (`Beginner`, `Intermediate`, `Advanced`), output style (`Simple`, `Detailed`, `Academic`, `Professional`), required word count, required format, deadline, special lecturer instructions, and additional requirements.
    - Runs a **local, rule-based analyzer** to highlight assignment type, main objectives, expected deliverables, key requirements, suggested approach, and missing details to clarify.
 
-2. **Editable Prompt & Structured Prompt Improvement**
+2. **Document Reader & Multi-File Upload (`.pdf`, `.docx`, `.pptx`, `.txt`)**
+   - Drag-and-drop or browse multiple course documents at once (syllabi, lecture slides, articles, assignment briefs).
+   - Extracts readable text **100% locally in the browser** (using PDF.js with local stream fallback for PDF, pure-JS ZIP + XML parsing for DOCX/PPTX, and native text reading for TXT), preserving headings, page numbers, and slide titles/order.
+   - Displays filenames, types, sizes, extraction progress/status, editable content previews labeled by source document, per-document include/exclude toggles, and individual or bulk file removal.
+
+3. **Editable Prompt & Structured Prompt Improvement**
    - Generates a structured Markdown prompt ready for external AI platforms.
    - Lets students edit the prompt directly and apply one-click template improvements (`+ Step-by-step reasoning`, `+ Quality & rubric check`, `+ Concise structure`, `+ Evidence & citations`) or reset back to the generated draft.
 
@@ -34,7 +39,8 @@ A client-side SaaS-style workspace that helps university students plan assignmen
 
 - [`index.html`](index.html) — Semantic HTML shell, navigation views, forms, and handover panels.
 - [`style.css`](style.css) — Light/dark theme variables, responsive layout, cards, and animations.
-- [`script.js`](script.js) — Task definitions, local assignment analyzer, prompt builder & improvers, rule-based AI teammate matching, handover logic, and `localStorage` history.
+- [`document-reader.js`](document-reader.js) — Local browser reader for `.pdf`, `.docx`, `.pptx`, and `.txt` files (ZIP/XML parsing, PDF.js integration + offline fallback, structure preservation).
+- [`script.js`](script.js) — Task definitions, multi-file upload & preview UI, local assignment analyzer, prompt builder & improvers, rule-based AI teammate matching, handover logic, and `localStorage` history.
 - [`test_app.js`](test_app.js) — Automated Node.js test suite covering HTML/CSS structure, validation, all task flows, prompt improvement, AI teammate selection & links, handover, clipboard, history, and dark mode.
 
 ## Workflow
@@ -54,7 +60,7 @@ node test_app.js
 
 ## Publishing with GitHub Pages
 
-1. Create a new repository on GitHub (e.g., `student-ai-task-manager`) and push `index.html`, `style.css`, `script.js`, and `README.md` to the `main` branch.
+1. Create a new repository on GitHub (e.g., `student-ai-task-manager`) and push `index.html`, `style.css`, `document-reader.js`, `script.js`, and `README.md` to the `main` branch.
 2. On GitHub, open **Settings → Pages**.
 3. Under **Source**, choose **Deploy from a branch**.
 4. Select the `main` branch and `/ (root)` folder, then click **Save**.

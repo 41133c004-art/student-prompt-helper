@@ -1,19 +1,23 @@
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+const zlib = require("zlib");
 const assert = require("assert");
 
 const htmlPath = path.join(__dirname, "index.html");
 const cssPath = path.join(__dirname, "style.css");
+const readerPath = path.join(__dirname, "document-reader.js");
 const jsPath = path.join(__dirname, "script.js");
 const html = fs.readFileSync(htmlPath, "utf8");
 const css = fs.readFileSync(cssPath, "utf8");
+const readerCode = fs.readFileSync(readerPath, "utf8");
 const scriptCode = fs.readFileSync(jsPath, "utf8");
 
 // 1. Static HTML, CSS & JS checks
 assert(html.includes("<title>Student AI Task Manager</title>"), "Missing upgraded title tag");
 assert(html.includes("<h1>Student AI Task Manager</h1>"), "Missing H1 title");
 assert(html.includes('<link rel="stylesheet" href="style.css"'), "Missing link to style.css");
+assert(html.includes('<script src="document-reader.js"></script>'), "Missing script tag for document-reader.js");
 assert(html.includes('<script src="script.js"></script>'), "Missing script tag for script.js");
 assert(html.includes('name="viewport"') && html.includes("width=device-width"), "Missing viewport meta");
 assert(css.includes('[data-theme="dark"]'), "Missing dark mode CSS");
@@ -62,6 +66,7 @@ class MockElement {
     this._id = "";
     this._textContent = "";
     this.value = "";
+    this.checked = false;
     this.required = false;
     this.hidden = false;
     this.href = "";
@@ -247,6 +252,17 @@ const assignmentForm = makeEl("assignmentForm", "form");
 makeEl("fillExampleBtn", "button");
 makeEl("clearFieldsBtn", "button");
 
+// Document Reader & Multi-File Upload DOM elements
+makeEl("uploadDropzone", "div");
+makeEl("fileInput", "input");
+makeEl("uploadBulkActions", "div").hidden = true;
+makeEl("uploadedSummaryBadge", "span");
+makeEl("removeAllFilesBtn", "button");
+makeEl("uploadedFilesList", "div").hidden = true;
+makeEl("extractedPreviewSection", "div").hidden = true;
+makeEl("includedDocsBadge", "span");
+makeEl("extractedDocsContainer", "div");
+
 // Results, analysis & prompt editor
 makeEl("resultsSection", "section").hidden = true;
 makeEl("analysisGrid", "div");
@@ -317,6 +333,25 @@ const context = {
     open: (url) => {
       openedUrls.push(url);
       return { closed: false };
+    },
+    pdfjsLib: {
+      GlobalWorkerOptions: {},
+      getDocument: () => ({
+        promise: Promise.resolve({
+          numPages: 2,
+          getPage: async (n) => ({
+            getTextContent: async () => ({
+              items:
+                n === 1
+                  ? [
+                      { str: "Week 1: Introduction to AI Ethics", transform: [1, 0, 0, 1, 0, 700], hasEOL: true },
+                      { str: "Read Chapter 1 before Tuesday seminar.", transform: [1, 0, 0, 1, 0, 680], hasEOL: true }
+                    ]
+                  : [{ str: "Week 2: Algorithmic Fairness", transform: [1, 0, 0, 1, 0, 700], hasEOL: true }]
+            })
+          })
+        })
+      })
     }
   },
   navigator: {
@@ -332,11 +367,16 @@ const context = {
       storage[k] = String(v);
     }
   },
+  require,
+  TextDecoder,
+  TextEncoder,
   URL,
   setTimeout,
   clearTimeout
 };
 
+context.window.DocumentReader = undefined;
+vm.runInNewContext(readerCode, context);
 vm.runInNewContext(scriptCode, context);
 
 (async () => {
@@ -446,7 +486,150 @@ vm.runInNewContext(scriptCode, context);
   assert.strictEqual(historyList.children.length, 0, "Confirm clear should empty history");
   assert(!elementsById.get("historyEmpty").hidden, "Empty state should show when history cleared");
 
+  // Test 9: Document Reader & Multi-File Upload (.txt, .docx, .pptx, .pdf)
+  function buildZipBuffer(entriesObj) {
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    for (const [name, contentStr] of Object.entries(entriesObj)) {
+      const nameBuf = Buffer.from(name, "utf8");
+      const rawBuf = Buffer.from(contentStr, "utf8");
+      const compBuf = zlib.deflateRawSync(rawBuf);
+
+      const localHeader = Buffer.alloc(30);
+      localHeader.writeUInt32LE(0x04034b50, 0);
+      localHeader.writeUInt16LE(20, 4);
+      localHeader.writeUInt16LE(0, 6);
+      localHeader.writeUInt16LE(8, 8); // DEFLATE
+      localHeader.writeUInt32LE(compBuf.length, 18);
+      localHeader.writeUInt32LE(rawBuf.length, 22);
+      localHeader.writeUInt16LE(nameBuf.length, 26);
+      localHeader.writeUInt16LE(0, 28);
+
+      const localEntry = Buffer.concat([localHeader, nameBuf, compBuf]);
+      localParts.push(localEntry);
+
+      const centralHeader = Buffer.alloc(46);
+      centralHeader.writeUInt32LE(0x02014b50, 0);
+      centralHeader.writeUInt16LE(20, 4);
+      centralHeader.writeUInt16LE(20, 6);
+      centralHeader.writeUInt16LE(0, 8);
+      centralHeader.writeUInt16LE(8, 10);
+      centralHeader.writeUInt32LE(compBuf.length, 20);
+      centralHeader.writeUInt32LE(rawBuf.length, 24);
+      centralHeader.writeUInt16LE(nameBuf.length, 28);
+      centralHeader.writeUInt16LE(0, 30);
+      centralHeader.writeUInt16LE(0, 32);
+      centralHeader.writeUInt32LE(offset, 42);
+
+      centralParts.push(Buffer.concat([centralHeader, nameBuf]));
+      offset += localEntry.length;
+    }
+
+    const centralDir = Buffer.concat(centralParts);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(Object.keys(entriesObj).length, 8);
+    eocd.writeUInt16LE(Object.keys(entriesObj).length, 10);
+    eocd.writeUInt32LE(centralDir.length, 12);
+    eocd.writeUInt32LE(offset, 16);
+
+    return Buffer.concat([...localParts, centralDir, eocd]);
+  }
+
+  function makeMockFile(name, type, bufOrStr) {
+    const buf = typeof bufOrStr === "string" ? Buffer.from(bufOrStr, "utf8") : bufOrStr;
+    return {
+      name,
+      type,
+      size: buf.length,
+      async text() {
+        return buf.toString("utf8");
+      },
+      async arrayBuffer() {
+        return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+      }
+    };
+  }
+
+  const docxZip = buildZipBuffer({
+    "word/document.xml": `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Course Syllabus</w:t></w:r></w:p>
+          <w:p><w:r><w:t>Module 1 covers Neural Networks and Backpropagation.</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr/></w:pPr><w:r><w:t>Weekly lab quizzes due Fridays.</w:t></w:r></w:p>
+        </w:body>
+      </w:document>`
+  });
+
+  const pptxZip = buildZipBuffer({
+    "ppt/presentation.xml": `<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId1"/></p:sldIdLst></p:presentation>`,
+    "ppt/_rels/presentation.xml.rels": `<Relationships><Relationship Id="rId1" Target="slides/slide2.xml"/><Relationship Id="rId2" Target="slides/slide1.xml"/></Relationships>`,
+    "ppt/slides/slide1.xml": `<p:sld><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Lecture 1: Sorting</a:t></a:r></a:p></p:txBody></p:sp><p:sp><p:txBody><a:p><a:r><a:t>Merge sort runs in O(n log n).</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+    "ppt/slides/slide2.xml": `<p:sld><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Lecture 2: Graphs</a:t></a:r></a:p></p:txBody></p:sp><p:sp><p:txBody><a:p><a:r><a:t>BFS uses a queue.</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`
+  });
+
+  const mockTxt = makeMockFile("notes.txt", "text/plain", "Key takeaway: Always verify edge cases.");
+  const mockDocx = makeMockFile("syllabus.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", docxZip);
+  const mockPptx = makeMockFile("slides.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", pptxZip);
+  const mockPdf = makeMockFile("ethics_reading.pdf", "application/pdf", Buffer.from("%PDF-1.4 mock"));
+  const mockBad = makeMockFile("image.png", "image/png", Buffer.from("png"));
+
+  elementsById.get("nav-workspace").click();
+  elementsById.get("uploadDropzone").dispatchEvent("drop", {
+    dataTransfer: { files: [mockTxt, mockDocx, mockPptx, mockPdf, mockBad] }
+  });
+  await new Promise((r) => setTimeout(r, 40));
+
+  const uploadedList = elementsById.get("uploadedFilesList");
+  const previewContainer = elementsById.get("extractedDocsContainer");
+  assert.strictEqual(uploadedList.children.length, 5, "Expected 5 file status cards");
+  assert.strictEqual(previewContainer.children.length, 4, "Expected 4 extracted document previews (1 unsupported error)");
+  assert(uploadedList.children[4].classList.contains("is-error"), "Unsupported file should show error state");
+
+  // Check structure preservation in DOCX, PPTX, PDF previews
+  const docxPreviewTextarea = previewContainer.children[1].children[1];
+  const pptxPreviewTextarea = previewContainer.children[2].children[1];
+  const pdfPreviewTextarea = previewContainer.children[3].children[1];
+  assert(docxPreviewTextarea.value.includes("# Course Syllabus"), "DOCX heading should be preserved");
+  assert(pptxPreviewTextarea.value.includes("=== Slide 1: Lecture 1: Sorting ==="), "PPTX slide 1 title should be preserved");
+  assert(pptxPreviewTextarea.value.includes("=== Slide 2: Lecture 2: Graphs ==="), "PPTX slide 2 order should be preserved");
+  assert(pdfPreviewTextarea.value.includes("--- Page 1 ---"), "PDF page marker should be preserved");
+
+  // Edit extracted text and exclude notes.txt from the final prompt
+  pdfPreviewTextarea.value += "\nStudent review note: focus on fairness metrics.";
+  pdfPreviewTextarea.dispatchEvent("input");
+  const txtIncludeCheckbox = previewContainer.children[0].children[0].children[1].children[0];
+  txtIncludeCheckbox.checked = false;
+  txtIncludeCheckbox.dispatchEvent("change");
+
+  // Connect uploaded syllabus/article to Study plan without re-typing topics
+  taskGrid.children[2].click(); // Study plan
+  elementsById.get("clearFieldsBtn").click();
+  elementsById.get("field-topic").value = "AI Ethics & Algorithms Study Plan";
+  documentGet("field-timeframe").value = "7 days, 2 hours/day";
+  assignmentForm.dispatchEvent("submit");
+
+  assert(!elementsById.get("resultsSection").hidden, "Study plan should generate using uploaded docs without manual topics");
+  assert(promptOutput.value.includes("## 4. Uploaded Reference Documents"), "Prompt must include Uploaded Reference Documents section");
+  assert(promptOutput.value.includes("Student review note: focus on fairness metrics."), "Edited extracted text must appear in final prompt");
+  assert(!promptOutput.value.includes("Key takeaway: Always verify edge cases."), "Excluded document must not appear in final prompt");
+
+  // Remove one individual file, then remove all files
+  const firstRemoveBtn = uploadedList.children[0].children[1].children[1];
+  firstRemoveBtn.click();
+  assert.strictEqual(uploadedList.children.length, 4, "Removing individual file should leave 4");
+  elementsById.get("removeAllFilesBtn").click();
+  assert.strictEqual(uploadedList.children.length, 0, "Remove All Files should clear all uploaded files");
+  assert(elementsById.get("extractedPreviewSection").hidden, "Preview section should hide when all files are removed");
+
+  function documentGet(id) {
+    return elementsById.get(id);
+  }
+
   console.log(
-    "ALL_UPGRADE_CHECKS_PASSED: 7 task categories, local analysis, prompt edit/improve/reset, 5 AI teammates & handover links, clipboard, history CRUD, validation, and dark mode verified."
+    "ALL_UPGRADE_CHECKS_PASSED: 7 task categories, DocumentReader (.pdf/.docx/.pptx/.txt), multi-file upload/preview/include-exclude/remove, local analysis, prompt edit/improve/reset, 5 AI teammates & handover links, clipboard, history CRUD, validation, and dark mode verified."
   );
 })();

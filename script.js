@@ -521,9 +521,21 @@
   const confirmClearHistoryBtnEl = document.getElementById("confirmClearHistoryBtn");
   const cancelClearHistoryBtnEl = document.getElementById("cancelClearHistoryBtn");
 
+  // Document Upload & Preview DOM References
+  const uploadDropzoneEl = document.getElementById("uploadDropzone");
+  const fileInputEl = document.getElementById("fileInput");
+  const uploadBulkActionsEl = document.getElementById("uploadBulkActions");
+  const uploadedSummaryBadgeEl = document.getElementById("uploadedSummaryBadge");
+  const removeAllFilesBtnEl = document.getElementById("removeAllFilesBtn");
+  const uploadedFilesListEl = document.getElementById("uploadedFilesList");
+  const extractedPreviewSectionEl = document.getElementById("extractedPreviewSection");
+  const includedDocsBadgeEl = document.getElementById("includedDocsBadge");
+  const extractedDocsContainerEl = document.getElementById("extractedDocsContainer");
+
   // Application State
   let activeTaskId = TASKS[0].id;
   const taskFieldDrafts = {};
+  let uploadedDocuments = [];
   let lastGeneratedPrompt = "";
   let currentAnalysis = null;
   let recommendedAiId = "claude";
@@ -791,6 +803,285 @@
     });
   }
 
+  // Document Upload & Local Extraction
+  function getIncludedDocuments() {
+    return uploadedDocuments.filter(
+      (doc) => doc.status === "success" && doc.included && doc.text.trim().length > 0
+    );
+  }
+
+  function formatBytes(bytes) {
+    if (window.DocumentReader && window.DocumentReader.formatFileSize) {
+      return window.DocumentReader.formatFileSize(bytes);
+    }
+    const size = Number(bytes) || 0;
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function renderUploadedFiles() {
+    const hasFiles = uploadedDocuments.length > 0;
+    uploadBulkActionsEl.hidden = !hasFiles;
+    uploadedFilesListEl.hidden = !hasFiles;
+
+    const readyDocs = uploadedDocuments.filter((d) => d.status === "success");
+    const includedDocs = getIncludedDocuments();
+    uploadedSummaryBadgeEl.textContent = `${uploadedDocuments.length} ${uploadedDocuments.length === 1 ? "file" : "files"}`;
+    includedDocsBadgeEl.textContent = `${includedDocs.length} of ${readyDocs.length} included`;
+
+    uploadedFilesListEl.innerHTML = "";
+    uploadedDocuments.forEach((doc) => {
+      const card = document.createElement("div");
+      card.className = doc.status === "error" ? "uploaded-file-card is-error" : "uploaded-file-card";
+
+      const main = document.createElement("div");
+      main.className = "uploaded-file-main";
+
+      const titleRow = document.createElement("div");
+      titleRow.className = "uploaded-file-title";
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "uploaded-file-name";
+      nameEl.textContent = doc.name;
+
+      const typePill = document.createElement("span");
+      typePill.className = "file-type-pill";
+      typePill.textContent = (doc.fileType || "file").toUpperCase();
+
+      const sizeEl = document.createElement("span");
+      sizeEl.className = "file-size-text";
+      sizeEl.textContent = formatBytes(doc.size);
+
+      titleRow.append(nameEl, typePill, sizeEl);
+
+      const statusRow = document.createElement("div");
+      statusRow.className = "file-status-row";
+
+      const statusPill = document.createElement("span");
+      const statusDetail = document.createElement("span");
+
+      if (doc.status === "reading") {
+        statusPill.className = "status-pill is-reading";
+        statusPill.textContent = `${doc.progress}%`;
+        statusDetail.textContent = doc.progressMsg || "Extracting text...";
+      } else if (doc.status === "success") {
+        statusPill.className = "status-pill is-success";
+        statusPill.textContent = "Extracted";
+        const words = doc.text.trim() ? doc.text.trim().split(/\s+/).length : 0;
+        statusDetail.textContent = `${words} words${doc.meta ? ` • ${doc.meta}` : ""}`;
+      } else {
+        statusPill.className = "status-pill is-error";
+        statusPill.textContent = "Error";
+        statusDetail.textContent = doc.error || "Could not extract text.";
+      }
+
+      statusRow.append(statusPill, statusDetail);
+      main.append(titleRow, statusRow);
+
+      if (doc.status === "reading") {
+        const track = document.createElement("div");
+        track.className = "file-progress-track";
+        const fill = document.createElement("div");
+        fill.className = "file-progress-fill";
+        fill.style.width = `${Math.max(8, Math.min(100, doc.progress))}%`;
+        track.appendChild(fill);
+        main.appendChild(track);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "uploaded-file-actions";
+
+      if (doc.status === "success") {
+        const toggleLabel = document.createElement("label");
+        toggleLabel.className = "include-toggle";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = Boolean(doc.included);
+        checkbox.addEventListener("change", () => {
+          doc.included = checkbox.checked;
+          renderUploadedFiles();
+          renderExtractedPreviews();
+        });
+        const span = document.createElement("span");
+        span.textContent = "Include";
+        toggleLabel.append(checkbox, span);
+        actions.appendChild(toggleLabel);
+      }
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "ghost-btn danger-ghost";
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", () => {
+        uploadedDocuments = uploadedDocuments.filter((d) => d.id !== doc.id);
+        renderUploadedFiles();
+        renderExtractedPreviews();
+      });
+
+      actions.appendChild(removeBtn);
+      card.append(main, actions);
+      uploadedFilesListEl.appendChild(card);
+    });
+  }
+
+  function renderExtractedPreviews() {
+    const readyDocs = uploadedDocuments.filter((d) => d.status === "success");
+    extractedPreviewSectionEl.hidden = readyDocs.length === 0;
+    extractedDocsContainerEl.innerHTML = "";
+
+    readyDocs.forEach((doc, idx) => {
+      const card = document.createElement("div");
+      card.className = doc.included ? "doc-preview-card" : "doc-preview-card is-excluded";
+
+      const head = document.createElement("div");
+      head.className = "doc-preview-head";
+
+      const sourceInfo = document.createElement("div");
+      sourceInfo.className = "doc-preview-source";
+      const sourceLabel = document.createElement("span");
+      sourceLabel.textContent = `Document ${idx + 1}: ${doc.name}`;
+      const typeBadge = document.createElement("span");
+      typeBadge.className = "file-type-pill";
+      typeBadge.textContent = (doc.fileType || "txt").toUpperCase();
+      sourceInfo.append(sourceLabel, typeBadge);
+
+      if (doc.meta) {
+        const metaBadge = document.createElement("span");
+        metaBadge.className = "meta-badge";
+        metaBadge.textContent = doc.meta;
+        sourceInfo.appendChild(metaBadge);
+      }
+
+      const includeBadge = document.createElement("label");
+      includeBadge.className = "include-toggle";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = Boolean(doc.included);
+      cb.addEventListener("change", () => {
+        doc.included = cb.checked;
+        renderUploadedFiles();
+        renderExtractedPreviews();
+      });
+      const cbText = document.createElement("span");
+      cbText.textContent = doc.included ? "Included in prompt" : "Excluded";
+      includeBadge.append(cb, cbText);
+
+      head.append(sourceInfo, includeBadge);
+
+      const textarea = document.createElement("textarea");
+      textarea.className = "doc-preview-textarea";
+      textarea.value = doc.text;
+      textarea.setAttribute("aria-label", `Extracted text from ${doc.name}`);
+      textarea.addEventListener("input", () => {
+        doc.text = textarea.value;
+        renderUploadedFiles();
+      });
+
+      card.append(head, textarea);
+      extractedDocsContainerEl.appendChild(card);
+    });
+  }
+
+  async function processUploadedFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+
+    const reader = window.DocumentReader;
+    if (!reader || typeof reader.extractFile !== "function") {
+      return;
+    }
+
+    const tasks = files.map(async (file) => {
+      const detectedType = reader.detectFileType(file);
+      const docRecord = {
+        id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: file.name || "Untitled file",
+        size: file.size || 0,
+        fileType: detectedType || (file.name && file.name.split(".").pop()) || "unknown",
+        status: "reading",
+        progress: 10,
+        progressMsg: "Starting extraction...",
+        meta: "",
+        text: "",
+        included: true,
+        error: ""
+      };
+
+      uploadedDocuments.push(docRecord);
+      renderUploadedFiles();
+
+      try {
+        const result = await reader.extractFile(file, (pct, msg) => {
+          docRecord.progress = pct;
+          docRecord.progressMsg = msg;
+          renderUploadedFiles();
+        });
+        docRecord.status = "success";
+        docRecord.fileType = result.fileType || docRecord.fileType;
+        docRecord.text = result.text || "";
+        docRecord.meta = result.meta || "";
+        docRecord.progress = 100;
+        docRecord.progressMsg = "Complete";
+      } catch (err) {
+        docRecord.status = "error";
+        docRecord.included = false;
+        docRecord.error = (err && err.message) || "Failed to extract text from file.";
+      }
+
+      renderUploadedFiles();
+      renderExtractedPreviews();
+    });
+
+    await Promise.all(tasks);
+  }
+
+  if (uploadDropzoneEl && fileInputEl) {
+    uploadDropzoneEl.addEventListener("click", () => {
+      fileInputEl.click();
+    });
+
+    uploadDropzoneEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        fileInputEl.click();
+      }
+    });
+
+    uploadDropzoneEl.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      uploadDropzoneEl.classList.add("is-dragover");
+    });
+
+    uploadDropzoneEl.addEventListener("dragleave", () => {
+      uploadDropzoneEl.classList.remove("is-dragover");
+    });
+
+    uploadDropzoneEl.addEventListener("drop", (event) => {
+      event.preventDefault();
+      uploadDropzoneEl.classList.remove("is-dragover");
+      const files = event.dataTransfer && event.dataTransfer.files;
+      if (files && files.length > 0) {
+        processUploadedFiles(files);
+      }
+    });
+
+    fileInputEl.addEventListener("change", () => {
+      if (fileInputEl.files && fileInputEl.files.length > 0) {
+        processUploadedFiles(fileInputEl.files);
+        fileInputEl.value = "";
+      }
+    });
+  }
+
+  if (removeAllFilesBtnEl) {
+    removeAllFilesBtnEl.addEventListener("click", () => {
+      uploadedDocuments = [];
+      renderUploadedFiles();
+      renderExtractedPreviews();
+    });
+  }
+
   // Collect & Validate Assignment Form
   function getCoreFieldValues() {
     const ids = [
@@ -816,6 +1107,7 @@
   function collectAndValidateForm() {
     const task = getActiveTask();
     const core = getCoreFieldValues();
+    const includedDocs = getIncludedDocuments();
     const taskFields = {};
     let firstInvalid = null;
 
@@ -829,13 +1121,18 @@
       topicWrapper.classList.remove("has-error");
     }
 
-    // Validate dynamic task fields
+    // Validate dynamic task fields (allow uploaded docs to satisfy articleText or study topics)
     task.fields.forEach((field) => {
       const wrapper = dynamicFieldsEl.querySelector(`[data-field-name="${field.name}"]`);
       const control = document.getElementById(`field-${field.name}`);
       const raw = control ? control.value : "";
       const val = field.isCode ? raw.trimEnd() : raw.trim();
-      if (field.required && val.length === 0) {
+      const satisfiedByUpload =
+        includedDocs.length > 0 &&
+        ((task.id === "summarize-article" && field.name === "articleText") ||
+          (task.id === "study-plan" && field.name === "topics"));
+
+      if (field.required && val.length === 0 && !satisfiedByUpload) {
         if (wrapper) wrapper.classList.add("has-error");
         if (!firstInvalid) firstInvalid = control;
       } else if (wrapper) {
@@ -854,17 +1151,24 @@
       taskLabel: task.label,
       taskIcon: task.icon,
       core,
-      taskFields
+      taskFields,
+      includedDocs: includedDocs.map((doc) => ({
+        name: doc.name,
+        fileType: doc.fileType,
+        meta: doc.meta,
+        text: doc.text.trim()
+      }))
     };
   }
 
   // Local Rule-Based Assignment Analyzer (No Fake AI API)
   function analyzeAssignment(payload) {
     const task = getActiveTask();
-    const { core, taskFields } = payload;
-    const combinedText = `${core.topic} ${core.instructions} ${core.lecturerInstructions} ${core.additionalRequirements}`.toLowerCase();
+    const { core, taskFields, includedDocs = [] } = payload;
+    const docsCombined = includedDocs.map((d) => d.text).join("\n");
+    const combinedText = `${core.topic} ${core.instructions} ${core.lecturerInstructions} ${core.additionalRequirements} ${docsCombined}`.toLowerCase();
 
-    // Detect secondary signals from pasted instructions
+    // Detect secondary signals from pasted instructions and uploaded documents
     const signals = [];
     if (/\b(apa|mla|chicago|harvard|ieee|cite|citation|peer-reviewed|references)\b/.test(combinedText)) {
       signals.push("Formal citation/referencing rules detected");
@@ -883,8 +1187,15 @@
       `Address "${core.topic}" at the ${core.academicLevel} university level using a ${core.outputStyle} tone.`,
       core.instructions
         ? `Follow the pasted brief: ${core.instructions.slice(0, 140)}${core.instructions.length > 140 ? "..." : ""}`
-        : `Complete the ${task.label.toLowerCase()} workflow with clear structure.`
+        : includedDocs.length > 0
+          ? `Use the ${includedDocs.length} included uploaded document(s) to complete the ${task.label.toLowerCase()} task.`
+          : `Complete the ${task.label.toLowerCase()} workflow with clear structure.`
     ];
+
+    const docSummary =
+      includedDocs.length > 0
+        ? `Uploaded sources (${includedDocs.length}): ${includedDocs.map((d) => `${d.name} (${d.fileType.toUpperCase()})`).join(", ")}`
+        : null;
 
     const requirements = [
       `Academic level: ${core.academicLevel} | Style: ${core.outputStyle}`,
@@ -892,6 +1203,7 @@
       core.wordCount ? `Target length: ${core.wordCount}` : "Length: Flexible / unspecified",
       core.requiredFormat ? `Format: ${core.requiredFormat}` : "Format: Standard structured Markdown",
       core.deadline ? `Deadline: ${core.deadline}` : null,
+      docSummary,
       core.lecturerInstructions ? `Lecturer constraint: ${core.lecturerInstructions}` : null,
       core.additionalRequirements ? `Extra constraint: ${core.additionalRequirements}` : null,
       ...signals
@@ -905,11 +1217,16 @@
     } else {
       suggestedApproach.push("Balance clear conceptual explanations with university-level analytical depth.");
     }
+    if (includedDocs.length > 0) {
+      suggestedApproach.push("Ground the AI response directly in your uploaded documents and double-check page/slide references.");
+    }
     suggestedApproach.push("Use the generated prompt with the recommended AI teammate, review critically against your rubric, and verify all facts/sources.");
 
     const missingInfo = [];
     if (!core.course) missingInfo.push("Course or subject name (helps set disciplinary terminology).");
-    if (!core.instructions) missingInfo.push("Pasted lecturer instructions or grading rubric.");
+    if (!core.instructions && includedDocs.length === 0) {
+      missingInfo.push("Pasted lecturer instructions, grading rubric, or uploaded document.");
+    }
     if (!core.wordCount && task.id !== "explain-code") missingInfo.push("Required word count or length limit.");
     if (!core.requiredFormat) missingInfo.push("Required format or citation style (e.g., APA, MLA, IEEE).");
     if (!core.lecturerInstructions) missingInfo.push("Special lecturer preferences or constraints.");
@@ -974,7 +1291,7 @@
 
   // Comprehensive Prompt Builder
   function buildAssignmentPrompt(payload) {
-    const { taskId, taskLabel, core, taskFields } = payload;
+    const { taskId, taskLabel, core, taskFields, includedDocs = [] } = payload;
 
     const levelGuide = {
       Beginner: "Explain concepts in accessible, foundational language with clear examples and minimal jargon.",
@@ -1013,6 +1330,7 @@
           ? `- **Working Thesis / Angle:** ${taskFields.thesis}`
           : "- **Working Thesis:** Not finalized yet — propose 2 strong, arguable thesis statements I can choose from.",
         taskFields.keyPoints ? `- **Key Readings / Concepts:** ${taskFields.keyPoints}` : null,
+        includedDocs.length > 0 ? "- Ground your outline in the uploaded reference document(s) below (referencing pages/sections where helpful)." : null,
         "- Do **not** write the full essay for me; produce a detailed section-by-section outline with topic sentences, evidence slots, counterargument/rebuttal, and transition ideas."
       );
     } else if (taskId === "explain-code") {
@@ -1026,13 +1344,16 @@
         taskFields.code,
         "```",
         "",
+        includedDocs.length > 0 ? "- Also connect your explanation to any uploaded lecture notes or lab instructions below." : null,
         "- Provide a plain-English summary, a step-by-step trace with an example input, edge cases/potential bugs, and time/space complexity."
       );
     } else if (taskId === "study-plan") {
       lines.push(
         `- **Time Available:** ${taskFields.timeframe}`,
         `- **Preferred Study Method:** ${taskFields.studyMethod}`,
-        `- **Topics to Cover:** ${taskFields.topics}`,
+        taskFields.topics
+          ? `- **Topics to Cover:** ${taskFields.topics}`
+          : "- **Topics to Cover:** Extract the syllabus units and schedule from the uploaded course document(s) below.",
         taskFields.weakAreas ? `- **Priority Weak Areas:** ${taskFields.weakAreas}` : null,
         "- Create a realistic day-by-day schedule with concrete active-recall tasks, spaced review loops, and pre-exam self-check criteria."
       );
@@ -1041,17 +1362,15 @@
         taskFields.professorName ? `- **Recipient:** ${taskFields.professorName}` : "- **Recipient:** [Professor's Name]",
         `- **Email Purpose:** ${taskFields.emailPurpose}`,
         `- **Context & Request:** ${taskFields.emailDetails}`,
+        includedDocs.length > 0 ? "- Reference relevant specifics from the uploaded document(s) below without making the email overly long." : null,
         "- Provide 2 clear subject line options (with course code), a concise respectful email draft ready to personalize, and a quick etiquette checklist."
       );
     } else if (taskId === "summarize-article") {
       lines.push(
         `- **Summary Format:** ${taskFields.summaryFormat}`,
         taskFields.focusAngle ? `- **Focus Angle:** ${taskFields.focusAngle}` : null,
-        "",
-        "\"\"\"",
-        taskFields.articleText,
-        "\"\"\"",
-        "",
+        taskFields.articleText ? "\n\"\"\"\n" + taskFields.articleText + "\n\"\"\"\n" : null,
+        includedDocs.length > 0 ? "- Summarize the uploaded article/document(s) below (alongside any pasted excerpt above)." : null,
         "- Summarize strictly from the provided source text without inventing claims. Include a one-sentence core takeaway, main structured summary, key terms glossary, and author-noted limitations or discussion questions."
       );
     } else if (taskId === "practice-questions") {
@@ -1060,25 +1379,45 @@
         `- **Number of Questions:** ${taskFields.questionCount}`,
         `- **Answer Key Preference:** ${taskFields.answerMode}`,
         taskFields.notes ? `- **Reference Notes / Scope:** ${taskFields.notes}` : null,
+        includedDocs.length > 0 ? "- Base your practice questions directly on the uploaded lecture slides/notes below." : null,
         "- Design unambiguous university-level questions with realistic distractors and clear explanations."
       );
     } else {
       lines.push(
         taskFields.customGoal ? `- **Specific Assistance Needed:** ${taskFields.customGoal}` : null,
+        includedDocs.length > 0 ? "- Use the uploaded course document(s) below as primary context." : null,
         "- Break down the assignment into clear sections, key concepts, and actionable steps while highlighting any assumptions or missing data I must verify."
       );
     }
 
+    if (includedDocs.length > 0) {
+      lines.push("", "## 4. Uploaded Reference Documents");
+      lines.push("Read and reference the extracted document text below carefully, preserving source context:");
+      includedDocs.forEach((doc, idx) => {
+        const metaInfo = [doc.fileType ? doc.fileType.toUpperCase() : null, doc.meta || null]
+          .filter(Boolean)
+          .join(" — ");
+        lines.push(
+          "",
+          `### Document ${idx + 1}: ${doc.name}${metaInfo ? ` (${metaInfo})` : ""}`,
+          "\"\"\"",
+          doc.text,
+          "\"\"\""
+        );
+      });
+    }
+
     if (core.lecturerInstructions || core.additionalRequirements) {
-      lines.push("", "## 4. Special Constraints & Lecturer Notes");
+      lines.push("", "## Special Constraints & Lecturer Notes");
       if (core.lecturerInstructions) lines.push(`- **Lecturer Instructions:** ${core.lecturerInstructions}`);
       if (core.additionalRequirements) lines.push(`- **Additional Requirements:** ${core.additionalRequirements}`);
     }
 
     lines.push(
       "",
-      "## 5. Collaboration Rules",
+      "## Collaboration Rules",
       "- Do not invent citations, facts, or data not provided above.",
+      "- When referencing uploaded materials, cite the document name (and page or slide number if shown).",
       "- If anything in my brief is ambiguous, list brief clarifying questions before or after your main response."
     );
 
@@ -1087,9 +1426,14 @@
 
   // Rule-Based AI Teammate Recommendation (Transparent Rules)
   function recommendAiTeammate(payload) {
-    const { taskId, core, taskFields } = payload;
-    const text = `${core.topic} ${core.instructions} ${core.additionalRequirements}`.toLowerCase();
-    const isLongSource = (taskFields.articleText && taskFields.articleText.length > 1200) || core.instructions.length > 900;
+    const { taskId, core, taskFields, includedDocs = [] } = payload;
+    const docsText = includedDocs.map((d) => d.text).join("\n");
+    const text = `${core.topic} ${core.instructions} ${core.additionalRequirements} ${docsText}`.toLowerCase();
+    const totalDocChars = docsText.length;
+    const isLongSource =
+      totalDocChars > 1200 ||
+      (taskFields.articleText && taskFields.articleText.length > 1200) ||
+      core.instructions.length > 900;
 
     if (/\b(2025|2026|current|recent|news|trend|today|social media|public debate|counter-perspective)\b/.test(text)) {
       return {
@@ -1101,7 +1445,9 @@
     if (taskId === "essay-outline" || taskId === "summarize-article" || isLongSource) {
       return {
         id: "claude",
-        reason: "Rule match: Long-document synthesis, essay structure, or detailed writing refinement — Claude is well suited for structured long-form academic drafting."
+        reason: totalDocChars > 1200
+          ? "Rule match: Long uploaded document(s) or detailed writing analysis — Claude is well suited for long documents, detailed synthesis, and refinement."
+          : "Rule match: Essay structure or article synthesis — Claude is well suited for structured long-form academic drafting."
       };
     }
 
@@ -1364,6 +1710,16 @@
       taskIcon: task.icon,
       core,
       taskFields: { ...(taskFieldDrafts[task.id] || {}) },
+      uploadedDocs: uploadedDocuments
+        .filter((d) => d.status === "success")
+        .map((d) => ({
+          name: d.name,
+          size: d.size,
+          fileType: d.fileType,
+          meta: d.meta,
+          text: d.text.slice(0, 12000),
+          included: d.included
+        })),
       prompt: promptOutputEl.value,
       recommendedAi: recommendedAiId,
       selectedAi: ai.id,
@@ -1423,6 +1779,9 @@
         `${item.taskIcon} ${item.taskLabel}`,
         item.core.course || null,
         item.core.academicLevel,
+        item.uploadedDocs && item.uploadedDocs.length > 0
+          ? `${item.uploadedDocs.length} doc(s)`
+          : null,
         `AI: ${item.selectedAiName}`,
         dateStr
       ]
@@ -1491,6 +1850,26 @@
       if (el) el.value = val || "";
     });
 
+    if (Array.isArray(item.uploadedDocs)) {
+      uploadedDocuments = item.uploadedDocs.map((d, idx) => ({
+        id: `doc-reopen-${idx}-${Date.now()}`,
+        name: d.name,
+        size: d.size || 0,
+        fileType: d.fileType || "txt",
+        status: "success",
+        progress: 100,
+        progressMsg: "Complete",
+        meta: d.meta || "",
+        text: d.text || "",
+        included: d.included !== false,
+        error: ""
+      }));
+    } else {
+      uploadedDocuments = [];
+    }
+    renderUploadedFiles();
+    renderExtractedPreviews();
+
     if (item.customAiUrl) customAiUrlEl.value = item.customAiUrl;
     recommendedAiId = item.recommendedAi || "chatgpt";
     selectedAiId = item.selectedAi || recommendedAiId;
@@ -1500,7 +1879,13 @@
       taskLabel: getActiveTask().label,
       taskIcon: getActiveTask().icon,
       core: getCoreFieldValues(),
-      taskFields: { ...(taskFieldDrafts[activeTaskId] || {}) }
+      taskFields: { ...(taskFieldDrafts[activeTaskId] || {}) },
+      includedDocs: getIncludedDocuments().map((d) => ({
+        name: d.name,
+        fileType: d.fileType,
+        meta: d.meta,
+        text: d.text.trim()
+      }))
     };
     currentAnalysis = analyzeAssignment(payload);
     renderAnalysis(currentAnalysis);
